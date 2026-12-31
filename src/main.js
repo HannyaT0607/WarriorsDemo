@@ -1,0 +1,109 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import createImpact from '../vendor/vfx/effects/screen/impact-frame.js';
+import createSmear from '../vendor/vfx/effects/area/weapon-smear.js';
+import { roster } from '../characters/index.js';
+import { World } from './world.js';
+import { Crowd } from './crowd.js';
+import { Fighter } from './fighter.js';
+import { MusouCam } from './camera.js';
+import { Input } from './input.js';
+import { VFX } from './vfx.js';
+import { Particles } from './particles.js';
+import { Audio } from './audio.js';
+import { HUD } from './hud.js';
+import { Lab } from './lab.js';
+
+const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.search), canvas = $('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1, 0.1, 400);
+
+const g = (window.game = {
+  scene, camera, renderer, char: roster[Q.get('char')] || roster.xuange, freeze: 0, stop: 0, stepReq: 0, started: false,
+  opt: { speed: 1, paused: false, boxes: false, immortal: false, infMusou: false, repeat: false },
+  impact() { if ($('oF').checked) impactReq = true; },
+  onHit(n, h, u, m) {
+    if (h.stop) g.stop = Math.max(g.stop, (h.stop * u.stop) / 60); g.audio.play('hit', n); g.hud.addHits(n); g.cam.shake(Math.min(0.3, 0.05 + n * 0.012));
+    const f = g.fighter; if (!m.invincible) f.musou = Math.min(g.char.stats.musou, f.musou + Math.min(9, n * 1.1));
+    const L = g.crowd.lastHit; for (let i = 0; i < Math.min(m.invincible ? 1 : 2, L.length); i++) { const e = L[(Math.random() * L.length) | 0]; g.vfx.hit(e.x, e.y + 1.1 * e.s, e.z, Math.random() * 6.28, h.dmg > 38 ? 0.62 : 0.42); }
+    const o = L.find((e) => e.officer); if (o) g.hud.boss(o);
+  },
+  onKO(e) { g.hud.addKO(e); },
+});
+let impactReq = false;
+document.fonts?.load('900 40px Musou'); document.fonts?.load('40px MusouBrush');
+try { await Promise.race([document.fonts.load('900 40px Musou', '戰魂玄兵破鬼'), new Promise((r) => setTimeout(r, 2500))]); } catch { /* 用系統字體 */ }
+
+g.audio = new Audio(); g.input = new Input(canvas); g.world = new World(scene, renderer); g.particles = new Particles(scene); g.vfx = new VFX(g);
+g.cam = new MusouCam(camera, g.world.col); g.fighter = new Fighter(g.char, g); g.crowd = new Crowd(g); g.hud = new HUD(g); g.lab = new Lab(g);
+const f = g.fighter;
+// 刀光：直接綁在武器骨頭上
+const smear = createSmear({ color: g.char.trailColor || '#3fa8ff', size: 1, speed: 1.3 }); scene.add(smear.group); smear.group.traverse((o) => (o.frustumCulled = false)); smear.attachWeapon(f.rig.b.weapon, { base: f.model.base, tip: f.model.tip }); let smearOn = true;
+// 衝擊幀：只在觸發的瞬間切到後製管線，平時零成本
+const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); const impact = createImpact({ sequence: [{ pose: 'silhouette', mode: 'inverted', durationMs: 50, intensity: 1 }, { pose: 'burst', mode: 'inverted', durationMs: 50, intensity: 1 }, { pose: 'detonate', mode: 'inverted', durationMs: 50, intensity: 1 }, { pose: 'shock', mode: 'monochrome', durationMs: 50, intensity: 1 }] }); composer.addPass(impact); composer.addPass(new OutputPass());
+const mask = new THREE.WebGLRenderTarget(4, 4), white = new THREE.MeshBasicMaterial({ color: 0xffffff, side: 2, fog: false }); f.model.meshes.forEach((m) => m.layers.enable(1)); f.rig.root.traverse((m) => m.layers.enable(1)); impact.setSubjectMask(mask.texture);
+function drawMask() { // 主角剪影
+  const bg = scene.background, sh = renderer.shadowMap.autoUpdate, c = renderer.getClearColor(new THREE.Color()), al = renderer.getClearAlpha(), L = camera.layers.mask; scene.overrideMaterial = white; renderer.shadowMap.autoUpdate = false; camera.layers.set(1); renderer.setClearColor(0, 1); renderer.setRenderTarget(mask); renderer.clear(); renderer.render(scene, camera);
+  renderer.setRenderTarget(null); renderer.setClearColor(c, al); camera.layers.mask = L; scene.overrideMaterial = null; renderer.shadowMap.autoUpdate = sh; scene.background = bg;
+}
+
+let quality = +(Q.get('q') || 1.25);
+function resize() { const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio * Math.min(1, quality), quality); renderer.setPixelRatio(r); renderer.setSize(w, h, false); composer.setPixelRatio(r); composer.setSize(w, h); mask.setSize(Math.round(w * r), Math.round(h * r)); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const v = new THREE.Vector3();
+function step(real) {
+  const o = g.opt; let dt = real * o.speed; if (o.paused) { dt = g.stepReq ? 1 / 60 : 0; g.stepReq = 0; }
+  g.input.tick(o.paused ? 0 : real * Math.max(0.3, o.speed)); if (impactReq) { impactReq = false; v.set(f.pos.x, f.y + 1.2, f.pos.z).project(camera); impact.trigger({ x: v.x * 0.5 + 0.5, y: v.y * 0.5 + 0.5 }); }
+  let sim = dt; if (g.stop > 0) { g.stop -= dt; sim = dt * 0.06; }
+  if (sim > 0) {
+    f.update(sim); const frozen = g.freeze > 0; if (frozen) g.freeze -= dt; $('vig').classList.toggle('freeze', frozen);
+    g.crowd.update(frozen ? 0 : sim); g.particles.update(frozen ? sim * 0.1 : sim); g.vfx.update(g.stop > 0 ? dt * 0.35 : dt);
+    const m = f.move, on = !!m && (m.trail ? f.t >= m.trail[0] && f.t <= m.trail[1] : false); if (on !== smearOn) { smearOn = on; on ? smear.reset() : smear.stop(); } smear.update(sim, camera);
+    impact.update(dt); g.lab.update();
+  }
+  g.world.update(dt, f.pos); g.cam.update(real, g.input, f); g.hud.update(dt);
+}
+function draw() { if (impact.active) { drawMask(); composer.render(0); } else renderer.render(scene, camera); }
+g.step = step; g.draw = draw;
+
+g.input.onPress = (a) => {
+  if (a === 'lab' && g.started) g.lab.toggle(); if (!g.started) return;
+  if (a === 'camReset') g.cam.reset(f.yaw); if (a === 'reset') { g.crowd.resetAll(); f.pos.set(0, 0, 0); f.musou = g.char.stats.musou; } if (a === 'hud') $('hud').hidden = !$('hud').hidden; if (a === 'pause') g.lab.pause(); if (a === 'step') g.lab.stepOne();
+};
+
+// ── 載入：建立特效池並預編譯 shader
+const prog = (p, t) => { $('goB').style.transform = `scaleX(${p})`; if (t) $('goT').textContent = t; };
+$('oN').value = Q.get('n') || 220; $('oNo').textContent = $('oN').value; g.crowd.setCount(+$('oN').value);
+f.update(1 / 60); g.crowd.update(0); g.world.update(0, f.pos); g.cam.update(0.016, g.input, f); draw();
+await g.vfx.preload(g.char, (p) => prog(p * 0.5, '載入特效'));
+if (!Q.has('nowarm')) { await g.vfx.warm(renderer, camera, (p) => prog(0.5 + p * 0.45, '預熱著色器')); impact.trigger({ x: 0.5, y: 0.5 }); drawMask(); composer.render(0); impact.reset(); }
+portrait(); prog(1, '出陣'); $('go').disabled = false;
+
+function portrait() { // 頭像直接拍模型
+  const w = 256, rt = new THREE.WebGLRenderTarget(w, w, { samples: 4, colorSpace: THREE.SRGBColorSpace }), c = new THREE.PerspectiveCamera(24, 1, 0.05, 20), ry = f.rig.root.rotation.y; for (let i = 0; i < 40; i++) f.update(1 / 60);
+  const hd = f.rig.b.head, p = new THREE.Vector3(0, 0.13, 0).applyMatrix4(hd.matrixWorld), q = hd.getWorldQuaternion(new THREE.Quaternion()), d = new THREE.Vector3(0.42, 0.04, 1).normalize().applyQuaternion(q); c.position.copy(p).addScaledVector(d, 1.25); c.lookAt(p.x, p.y - 0.03, p.z);
+  const fog = scene.fog; scene.fog = null; const hide = [g.world.skyMesh, ...Object.values(g.crowd.m), g.crowd.blob]; hide.forEach((m) => (m.visible = false)); const L = new THREE.DirectionalLight('#fff0dc', 1.6); L.position.copy(c.position); L.target = hd; scene.add(L);
+  renderer.setClearColor(0, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, c); const b = new Uint8Array(w * w * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, w, b); renderer.setRenderTarget(null); scene.remove(L); hide.forEach((m) => (m.visible = true)); scene.fog = fog; f.rig.root.rotation.y = ry; rt.dispose();
+  const x = $('face').getContext('2d'), im = x.createImageData(w, w); for (let y = 0; y < w; y++) im.data.set(b.subarray((w - 1 - y) * w * 4, (w - y) * w * 4), y * w * 4); x.putImageData(im, 0, 0);
+}
+
+// ── 標題畫面與選項
+if (matchMedia('(prefers-reduced-motion:reduce)').matches) $('oF').checked = false;
+$('oN').oninput = (e) => { $('oNo').textContent = e.target.value; g.crowd.setCount(+e.target.value); }; $('oS').oninput = (e) => (g.input.sens = +e.target.value); $('oV').oninput = (e) => g.audio.setVol(+e.target.value); $('oQ').onchange = (e) => { quality = +e.target.value; resize(); };
+g.start = () => { g.audio.init(); g.audio.play('gong'); g.started = g.input.enabled = true; $('title').hidden = true; $('hud').hidden = false; canvas.focus(); g.input.lock(canvas); };
+$('go').onclick = () => g.start();
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && g.started && g.lab.el.hidden) { g.input.enabled = g.started = false; g.input.held = {}; $('title').hidden = false; $('goT').textContent = '繼續'; } });
+
+// ── 主迴圈
+let last = performance.now(), intro = 0;
+function loop(now) {
+  requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (g.manual) return;
+  if (!g.started) { intro += dt; g.world.update(dt, f.pos); f.update(dt); g.crowd.update(dt); g.particles.update(dt); g.cam.yaw += dt * 0.08; g.cam.update(dt, g.input, f); draw(); return; }
+  step(dt); draw();
+}
+if (!Q.has('manual')) requestAnimationFrame(loop); else g.manual = true;
+g.ready = true;

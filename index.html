@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>無雙試演場｜Warriors Demo</title>
+<meta name="description" content="無雙系列風格的角色動作模組試演場：C 技、無雙亂舞、影格資料與判定檢視。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2316101f'/><path d='M8 26 20 6l4 6-10 14z' fill='%23e3b04b'/></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="遊戲畫面"></canvas>
+<div id="vig"></div>
+<div id="hud" hidden>
+  <div id="status">
+    <div class="face"><canvas id="face" width="256" height="256"></canvas></div>
+    <div class="bars">
+      <div class="nm"><small id="cTitle"></small><b id="cName"></b><i id="cType"></i></div>
+      <div class="bar hp"><span id="hp"></span></div>
+      <div class="bar mu" id="muBar"><span id="mu"></span><em></em><em></em></div>
+    </div>
+  </div>
+  <div id="tr"><canvas id="map" width="320" height="320"></canvas><div id="ko"><b id="koN">0</b><small>擊破</small></div></div>
+  <div id="hits"><b id="hitN">0</b><span>連擊</span></div>
+  <div id="boss"><div id="bossN"></div><div class="bar"><span id="bossH"></span></div></div>
+  <div id="mv"><div id="chain"></div><b id="mvN"></b><small id="mvI"></small></div>
+  <div id="banner"></div><div id="toast"></div>
+  <div id="keys"><span><kbd>左鍵</kbd>攻擊</span><span><kbd>右鍵</kbd>蓄力</span><span><kbd>F</kbd>無雙</span><span><kbd>空白</kbd>跳躍</span><span><kbd>Shift</kbd>閃避</span><span><kbd>Tab</kbd>動作實驗室</span></div>
+</div>
+<aside id="lab" hidden></aside>
+<div id="title">
+  <div class="card">
+    <h1>無雙試演場</h1>
+    <p class="who"><b id="tName"></b><span id="tDesc"></span></p>
+    <div class="cols">
+      <table id="ctl"><tbody>
+        <tr><th>移動</th><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td></tr>
+        <tr><th>視角</th><td>滑鼠，<kbd>滾輪</kbd>縮放，<kbd>中鍵</kbd>回正</td></tr>
+        <tr><th>通常攻擊 □</th><td><kbd>左鍵</kbd>或 <kbd>J</kbd></td></tr>
+        <tr><th>蓄力攻擊 △</th><td><kbd>右鍵</kbd>或 <kbd>K</kbd></td></tr>
+        <tr><th>無雙亂舞</th><td>按住 <kbd>F</kbd>，放開收招</td></tr>
+        <tr><th>跳躍／閃避／防禦</th><td><kbd>空白</kbd><kbd>Shift</kbd><kbd>Q</kbd></td></tr>
+        <tr><th>直接出 C1–C6</th><td><kbd>1</kbd>–<kbd>6</kbd></td></tr>
+        <tr><th>動作實驗室</th><td><kbd>Tab</kbd></td></tr>
+        <tr><th>重置／介面</th><td><kbd>R</kbd><kbd>H</kbd></td></tr>
+      </tbody></table>
+      <table id="moves"><tbody></tbody></table>
+    </div>
+    <button id="go" disabled><span id="goT">載入中</span><i id="goB"></i></button>
+    <div class="opt"><label>雜兵 <input id="oN" type="range" min="40" max="400" step="20" value="220"><output id="oNo">220</output></label><label>滑鼠靈敏度 <input id="oS" type="range" min="0.3" max="2.5" step="0.1" value="1"></label><label>音量 <input id="oV" type="range" min="0" max="1" step="0.05" value="0.6"></label><label>畫質 <select id="oQ"><option value="2">高</option><option value="1.25" selected>中</option><option value="0.8">低</option></select></label><label><input id="oF" type="checkbox" checked> 衝擊閃光</label></div>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

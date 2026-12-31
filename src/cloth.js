@@ -1,0 +1,79 @@
+// Verlet 布料：披風、戰袍下襬、髮束、飄帶共用。
+import * as THREE from 'three';
+const v = new THREE.Vector3();
+export class Cloth {
+  // o: { cols, rows, len, width(r)->寬度倍率, pins:[[x,y,z]..左→右 bone 局部座標], bone, mat, stiff, wind, grav }
+  constructor(scene, o) {
+    Object.assign(this, { drag: 0.965, grav: 13, wind: 1, back: 0 }, o);
+    const { cols: C, rows: R } = this, n = C * R;
+    this.p = new Float32Array(n * 3); this.q = new Float32Array(n * 3);
+    const uv = new Float32Array(n * 2), idx = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      uv[(r * C + c) * 2] = C > 1 ? c / (C - 1) : 0.5; uv[(r * C + c) * 2 + 1] = 1 - r / (R - 1);
+      if (r < R - 1 && c < C - 1) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1; idx.push(a, d, b, b, d, e); }
+    }
+    const g = this.geo = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(this.p, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
+    scene.add(this.mesh);
+    this.seg = this.len / (R - 1); this.acc = 0; this.t = Math.random() * 9; this.init = false;
+    this.topW = Math.hypot(...[0, 1, 2].map((k) => this.pins[1][k] - this.pins[0][k]));
+  }
+  pin() {
+    const { cols: C, p, bone, pins } = this;
+    for (let c = 0; c < C; c++) {
+      const s = C > 1 ? c / (C - 1) : 0, bow = Math.sin(s * Math.PI) * this.back;
+      v.set(pins[0][0] + (pins[1][0] - pins[0][0]) * s, pins[0][1] + (pins[1][1] - pins[0][1]) * s, pins[0][2] + (pins[1][2] - pins[0][2]) * s - bow).applyMatrix4(bone.matrixWorld);
+      p[c * 3] = v.x; p[c * 3 + 1] = v.y; p[c * 3 + 2] = v.z;
+    }
+  }
+  reset() {
+    this.pin(); const { cols: C, rows: R, p, q } = this;
+    for (let i = C * 3; i < C * R * 3; i++) p[i] = p[i - C * 3] - (i % 3 === 1 ? this.seg : 0);
+    q.set(p); this.init = true;
+  }
+  update(dt, balls) {
+    if (!this.init) this.reset();
+    const p = this.p; if (Math.abs(p[0] - this.bone.matrixWorld.elements[12]) > 6) this.reset();
+    this.acc = Math.min(this.acc + dt, 0.05); const h = 1 / 60;
+    let did = 0;
+    while (this.acc >= h) { this.acc -= h; this.step(h, balls); did = 1; }
+    this.pin();
+    this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals();
+  }
+  step(h, balls) {
+    const { cols: C, rows: R, p, q, seg } = this, n = C * R; this.t += h; this.pin();
+    const wx = Math.sin(this.t * 1.3) * 1.6 * this.wind, wz = (1.2 + Math.sin(this.t * 2.1)) * 1.4 * this.wind;
+    for (let i = C; i < n; i++) {
+      const k = i * 3, r = (i / C) | 0, fl = Math.sin(this.t * 7 + r * 1.1 + (i % C)) * 1.5 * this.wind;
+      for (let a = 0; a < 3; a++) {
+        const x = p[k + a], acc = a === 1 ? -this.grav : a === 0 ? wx + fl : wz + fl * 0.6;
+        let d = (x - q[k + a]) * this.drag; if (d > 0.35) d = 0.35; else if (d < -0.35) d = -0.35;
+        q[k + a] = x; p[k + a] = x + d + acc * h * h;
+      }
+    }
+    for (let it = 0; it < 3; it++) {
+      for (let r = 1; r < R; r++) for (let c = 0; c < C; c++) {
+        const i = (r * C + c) * 3; this.link(i - C * 3, i, seg, r === 1);
+        if (c) this.link(i - 3, i, (this.topW / (C - 1)) * this.width(r / (R - 1)), false);
+      }
+      for (let i = C; i < n; i++) {
+        const k = i * 3;
+        for (const b of balls) {
+          const x = p[k] - b.x, y = p[k + 1] - b.y, z = p[k + 2] - b.z, d = x * x + y * y + z * z;
+          if (d < b.r * b.r && d > 1e-6) { const s = b.r / Math.sqrt(d); p[k] = b.x + x * s; p[k + 1] = b.y + y * s; p[k + 2] = b.z + z * s; }
+        }
+        if (p[k + 1] < 0.03) { p[k + 1] = 0.03; q[k] += (p[k] - q[k]) * 0.5; q[k + 2] += (p[k + 2] - q[k + 2]) * 0.5; }
+      }
+    }
+  }
+  link(a, b, len, fixed) {
+    const p = this.p, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-5;
+    const s = (d - len) / d;
+    if (fixed) { p[b] -= x * s; p[b + 1] -= y * s; p[b + 2] -= z * s; } else {
+      const m = s * 0.5; p[a] += x * m; p[a + 1] += y * m; p[a + 2] += z * m; p[b] -= x * m; p[b + 1] -= y * m; p[b + 2] -= z * m;
+    }
+  }
+}
