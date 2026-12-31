@@ -1,7 +1,7 @@
 // 鍵鼠輸入：事件進 buffer，讓連段手感寬鬆（無雙系列的預輸入）。
 const MAP = {
   KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Space: 'jump', ShiftLeft: 'dodge', ShiftRight: 'dodge',
-  KeyF: 'musou', KeyL: 'musou', KeyJ: 'attack', KeyK: 'charge', KeyQ: 'guard', KeyC: 'camReset', KeyR: 'reset', KeyH: 'hud', Tab: 'lab', KeyP: 'pause', KeyO: 'step',
+  KeyF: 'musou', KeyL: 'musou', KeyJ: 'attack', KeyK: 'charge', KeyQ: 'guard', KeyC: 'camReset', KeyR: 'reset', KeyH: 'hud', Tab: 'lab', KeyP: 'pause', KeyV: 'view', KeyO: 'step',
   ArrowLeft: 'camL', ArrowRight: 'camR', ArrowUp: 'camU', ArrowDown: 'camD',
   Digit1: 'C1', Digit2: 'C2', Digit3: 'C3', Digit4: 'C4', Digit5: 'C5', Digit6: 'C6',
 };

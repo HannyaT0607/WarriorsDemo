@@ -4,6 +4,13 @@ export class MusouCam {
   constructor(cam, cols = []) { this.cols = cols; this.c = cam; this.yaw = 0; this.pitch = 0.3; this.dist = 6.2; this.zoom = 6.2; this.t = new THREE.Vector3(0, 1.5, 0); this.s = 0; this.time = 0; this.fov = 52; this.kick = 0; this.home = null; this.cine = 0; }
   shake(k) { this.s = Math.min(1.1, Math.max(this.s, k)); }
   reset(yaw) { this.home = yaw; }
+  // 角色鑑賞：可以貼近看細節，越近焦點越往臉部移
+  gallery(dt, input, f) {
+    const h = input.held; this.vy -= input.dx * 0.005 + ((h.camR || h.right ? 1 : 0) - (h.camL || h.left ? 1 : 0)) * dt * 1.8 - (this.spin ? dt * 0.35 : 0); if (input.dx) this.spin = false; this.vp = Math.min(1.2, Math.max(-0.5, this.vp + input.dy * 0.004)); input.dx = input.dy = 0;
+    this.vz = Math.min(5, Math.max(0.55, this.vz * (1 + input.wheel * 0.12))); input.wheel = 0; this.vh = Math.min(2, Math.max(0.1, this.vh + ((h.up ? 1 : 0) - (h.down ? 1 : 0)) * dt * 0.9));
+    const c = this.c, y = this.vy, p = this.vp, d = this.vz; if (c.fov !== 34) { c.fov = 34; c.updateProjectionMatrix(); } c.position.set(f.pos.x + Math.sin(y) * Math.cos(p) * d, Math.max(0.06, this.vh + Math.sin(p) * d), f.pos.z + Math.cos(y) * Math.cos(p) * d); c.lookAt(f.pos.x, this.vh, f.pos.z); c.updateMatrixWorld();
+  }
+  openGallery(f) { this.vy = f.yaw + 0.5; this.vp = 0.06; this.vz = 4; this.vh = 1.12; this.spin = true; }
   update(dt, input, f) {
     const h = input.held, s = 0.0023 * input.sens; this.time += dt;
     this.yaw -= input.dx * s + ((h.camR ? 1 : 0) - (h.camL ? 1 : 0)) * dt * 2.4; this.pitch += input.dy * s * (input.invert ? -1 : 1) + ((h.camD ? 1 : 0) - (h.camU ? 1 : 0)) * dt * 1.4;
@@ -15,7 +22,7 @@ export class MusouCam {
     const cine = f.move?.freeze ? 1 : 0; this.cine += (cine - this.cine) * (1 - Math.exp(-dt * 9));
     const mus = f.move?.invincible && !cine ? 1.6 : 0; this.dist += (this.zoom + mus - this.dist) * (1 - Math.exp(-dt * 5));
     const k = 1 - Math.exp(-dt * 13), hy = 1.55 + f.y * 0.55; this.t.x += (f.pos.x - this.t.x) * k; this.t.z += (f.pos.z - this.t.z) * k; this.t.y += (hy - this.t.y) * (1 - Math.exp(-dt * 8));
-    const c = this.cine, p = this.pitch * (1 - c) + 0.06 * c, y = this.yaw + c * 2.5; let d = this.dist * (1 - c) + 3.1 * c;
+    const c = this.cine, p = this.pitch * (1 - c) + 0.06 * c, y = this.yaw + c * Math.atan2(Math.sin(f.yaw + Math.PI + 0.45 - this.yaw), Math.cos(f.yaw + Math.PI + 0.45 - this.yaw)); let d = this.dist * (1 - c) + 3.1 * c;
     // 撞到城牆或石柱時把鏡頭往前推，避免穿模
     const blocked = (q) => { const x = this.t.x - Math.sin(y) * Math.cos(p) * q, z = this.t.z - Math.cos(y) * Math.cos(p) * q; return Math.hypot(x, z) > 57 || this.cols.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 0.25); };
     while (d > 2 && blocked(d)) d -= 0.2;

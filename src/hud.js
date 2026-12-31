@@ -2,15 +2,15 @@ const $ = (i) => document.getElementById(i);
 export class HUD {
   constructor(game) {
     this.g = game; const c = game.char; this.el = $('hud'); $('cTitle').textContent = c.title; $('cName').textContent = c.name; $('cType').textContent = c.type; $('tName').textContent = `${c.title}・${c.name}`; $('tDesc').textContent = c.desc;
-    const S = c.strings, rows = [...S.charge, S.dash, S.air, S.airCharge, S.musou[1]];
+    const S = c.strings, rows = [...S.charge, S.dash, S.air, S.airCharge, S.musou?.[1]].filter(Boolean);
     $('moves').tBodies[0].innerHTML = rows.map((id) => { const m = c.moves[id]; return `<tr><td>${m.input}</td><td>${m.name}</td><td>${m.note || ''}</td></tr>`; }).join('');
     this.map = $('map').getContext('2d'); this.ko = 0; this.hits = 0; this.hitT = 0; this.mvT = 0; this.mt = 0; this.chain = [];
   }
   pop(e) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
   addHits(n) { this.hits += n; this.hitT = 2.2; $('hitN').textContent = this.hits; $('hits').classList.add('on'); this.pop($('hits')); }
   addKO(e) {
-    this.ko++; $('koN').textContent = this.ko; this.pop($('ko'));
-    if (e.officer) this.banner('敵將　擊破'); else if (this.ko % 100 === 0) this.banner(`${this.ko >= 1000 ? '一騎當千' : ['', '百', '二百', '三百', '四百', '五百', '六百', '七百', '八百', '九百'][this.ko / 100] + '人斬'}`);
+    this.ko++; $('koN').textContent = this.ko; this.pop($('ko')); if (this.ko === 100 || this.ko === 500) this.g.voice?.say('ko' + this.ko);
+    if (e.officer) { this.banner('敵將　擊破'); this.g.voice?.say('officer'); } else if (this.ko % 100 === 0) this.banner(`${this.ko >= 1000 ? '一騎當千' : ['', '百', '二百', '三百', '四百', '五百', '六百', '七百', '八百', '九百'][this.ko / 100] + '人斬'}`);
   }
   banner(t) { const b = $('banner'); b.textContent = t; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); this.g.audio.play('gong'); }
   toast(t) { const b = $('toast'); b.textContent = t; b.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => b.classList.remove('on'), 1100); }

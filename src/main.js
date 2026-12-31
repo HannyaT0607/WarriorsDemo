@@ -15,6 +15,7 @@ import { Particles } from './particles.js';
 import { Audio } from './audio.js';
 import { HUD } from './hud.js';
 import { Lab } from './lab.js';
+import { Voice } from './voice.js';
 
 const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.search), canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -38,10 +39,10 @@ document.fonts?.load('900 40px Musou'); document.fonts?.load('40px MusouBrush');
 try { await Promise.race([document.fonts.load('900 40px Musou', '戰魂玄兵破鬼'), new Promise((r) => setTimeout(r, 2500))]); } catch { /* 用系統字體 */ }
 
 g.audio = new Audio(); g.input = new Input(canvas); g.world = new World(scene, renderer); g.particles = new Particles(scene); g.vfx = new VFX(g);
-g.cam = new MusouCam(camera, g.world.col); g.fighter = new Fighter(g.char, g); g.crowd = new Crowd(g); g.hud = new HUD(g); g.lab = new Lab(g);
+g.cam = new MusouCam(camera, g.world.col); g.fighter = new Fighter(g.char, g); g.crowd = new Crowd(g); g.hud = new HUD(g); g.lab = new Lab(g); g.voice = new Voice(g);
 const f = g.fighter;
 // 刀光：直接綁在武器骨頭上
-const smear = createSmear({ color: g.char.trailColor || '#3fa8ff', size: 1, speed: 1.3 }); scene.add(smear.group); smear.group.traverse((o) => (o.frustumCulled = false)); smear.attachWeapon(f.rig.b.weapon, { base: f.model.base, tip: f.model.tip }); let smearOn = true;
+const smears = ['weapon', 'weapon2'].filter((n) => f.rig.b[n]).map((n) => { const s = createSmear({ color: g.char.trailColor || '#3fa8ff', size: 1, speed: 1.3 }); scene.add(s.group); s.group.traverse((o) => (o.frustumCulled = false)); s.attachWeapon(f.rig.b[n], { base: f.model.base, tip: f.model.tip }); return s; }); let smearOn = true;
 // 衝擊幀：只在觸發的瞬間切到後製管線，平時零成本
 const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera)); const impact = createImpact({ sequence: [{ pose: 'silhouette', mode: 'inverted', durationMs: 50, intensity: 1 }, { pose: 'burst', mode: 'inverted', durationMs: 50, intensity: 1 }, { pose: 'detonate', mode: 'inverted', durationMs: 50, intensity: 1 }, { pose: 'shock', mode: 'monochrome', durationMs: 50, intensity: 1 }] }); composer.addPass(impact); composer.addPass(new OutputPass());
 const mask = new THREE.WebGLRenderTarget(4, 4), white = new THREE.MeshBasicMaterial({ color: 0xffffff, side: 2, fog: false }); f.model.meshes.forEach((m) => m.layers.enable(1)); f.rig.root.traverse((m) => m.layers.enable(1)); impact.setSubjectMask(mask.texture);
@@ -57,24 +58,26 @@ addEventListener('resize', resize); resize();
 const v = new THREE.Vector3();
 function step(real) {
   const o = g.opt; let dt = real * o.speed; if (o.paused) { dt = g.stepReq ? 1 / 60 : 0; g.stepReq = 0; }
-  g.input.tick(o.paused ? 0 : real * Math.max(0.3, o.speed)); if (impactReq) { impactReq = false; v.set(f.pos.x, f.y + 1.2, f.pos.z).project(camera); impact.trigger({ x: v.x * 0.5 + 0.5, y: v.y * 0.5 + 0.5 }); }
+  if (g.view) { g.input.queue.length = 0; f.frozen = true; } else f.frozen = false; g.input.tick(o.paused ? 0 : real * Math.max(0.3, o.speed)); if (impactReq) { impactReq = false; v.set(f.pos.x, f.y + 1.2, f.pos.z).project(camera); impact.trigger({ x: v.x * 0.5 + 0.5, y: v.y * 0.5 + 0.5 }); }
   let sim = dt; if (g.stop > 0) { g.stop -= dt; sim = dt * 0.06; }
   if (sim > 0) {
     f.update(sim); const frozen = g.freeze > 0; if (frozen) g.freeze -= dt; $('vig').classList.toggle('freeze', frozen);
     g.crowd.update(frozen ? 0 : sim); g.particles.update(frozen ? sim * 0.1 : sim); g.vfx.update(g.stop > 0 ? dt * 0.35 : dt);
-    const m = f.move, on = !!m && (m.trail ? f.t >= m.trail[0] && f.t <= m.trail[1] : false); if (on !== smearOn) { smearOn = on; on ? smear.reset() : smear.stop(); } smear.update(sim, camera);
+    const m = f.move, on = !!m && (m.trail ? f.t >= m.trail[0] && f.t <= m.trail[1] : false); for (const s of smears) { if (on !== smearOn) on ? s.reset() : s.stop(); s.update(sim, camera); } smearOn = on;
     impact.update(dt); g.lab.update();
   }
-  g.world.update(dt, f.pos); g.cam.update(real, g.input, f); g.hud.update(dt);
+  g.world.update(dt, f.pos); if (g.view) g.cam.gallery(real, g.input, f); else g.cam.update(real, g.input, f); g.hud.update(dt); g.voice.update(dt);
 }
 function draw() { if (impact.active) { drawMask(); composer.render(0); } else renderer.render(scene, camera); }
 g.step = step; g.draw = draw;
 
 g.input.onPress = (a) => {
   if (a === 'lab' && g.started) g.lab.toggle(); if (!g.started) return;
-  if (a === 'camReset') g.cam.reset(f.yaw); if (a === 'reset') { g.crowd.resetAll(); f.pos.set(0, 0, 0); f.musou = g.char.stats.musou; } if (a === 'hud') $('hud').hidden = !$('hud').hidden; if (a === 'pause') g.lab.pause(); if (a === 'step') g.lab.stepOne();
+  if (a === 'view') setView(!g.view); if (a === 'camReset') g.cam.reset(f.yaw); if (a === 'reset') { g.crowd.resetAll(); f.pos.set(0, 0, 0); f.musou = g.char.stats.musou; } if (a === 'hud') $('hud').hidden = !$('hud').hidden; if (a === 'pause') g.lab.pause(); if (a === 'step') g.lab.stepOne();
 };
 
+function setView(v) { g.view = v; $('hud').style.visibility = v ? 'hidden' : ''; $('vig').hidden = v; for (const k in g.crowd.m) g.crowd.m[k].visible = !v; g.crowd.blob.visible = !v; if (v) { f.move && f.end(); g.cam.openGallery(f); } }
+g.setView = setView;
 // ── 載入：建立特效池並預編譯 shader
 const prog = (p, t) => { $('goB').style.transform = `scaleX(${p})`; if (t) $('goT').textContent = t; };
 $('oN').value = Q.get('n') || 220; $('oNo').textContent = $('oN').value; g.crowd.setCount(+$('oN').value);
@@ -84,17 +87,17 @@ if (!Q.has('nowarm')) { await g.vfx.warm(renderer, camera, (p) => prog(0.5 + p *
 portrait(); prog(1, '出陣'); $('go').disabled = false;
 
 function portrait() { // 頭像直接拍模型
-  const w = 256, rt = new THREE.WebGLRenderTarget(w, w, { samples: 4, colorSpace: THREE.SRGBColorSpace }), c = new THREE.PerspectiveCamera(24, 1, 0.05, 20), ry = f.rig.root.rotation.y; for (let i = 0; i < 40; i++) f.update(1 / 60);
+  const w = 512, rt = new THREE.WebGLRenderTarget(w, w, { samples: 4, colorSpace: THREE.SRGBColorSpace }), c = new THREE.PerspectiveCamera(24, 1, 0.05, 20), ry = f.rig.root.rotation.y; for (let i = 0; i < 40; i++) f.update(1 / 60);
   const hd = f.rig.b.head, p = new THREE.Vector3(0, 0.13, 0).applyMatrix4(hd.matrixWorld), q = hd.getWorldQuaternion(new THREE.Quaternion()), d = new THREE.Vector3(0.42, 0.04, 1).normalize().applyQuaternion(q); c.position.copy(p).addScaledVector(d, 1.25); c.lookAt(p.x, p.y - 0.03, p.z);
-  const fog = scene.fog; scene.fog = null; const hide = [g.world.skyMesh, ...Object.values(g.crowd.m), g.crowd.blob]; hide.forEach((m) => (m.visible = false)); const L = new THREE.DirectionalLight('#fff0dc', 1.6); L.position.copy(c.position); L.target = hd; scene.add(L);
+  const fog = scene.fog; scene.fog = null; const keep = new Set([f.rig.root, ...f.model.meshes]), hide = scene.children.filter((o) => o.visible && !o.isLight && !keep.has(o)); hide.forEach((m) => (m.visible = false)); const L = new THREE.DirectionalLight('#fff0dc', 1.6); L.position.copy(c.position); L.target = hd; scene.add(L);
   renderer.setClearColor(0, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, c); const b = new Uint8Array(w * w * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, w, b); renderer.setRenderTarget(null); scene.remove(L); hide.forEach((m) => (m.visible = true)); scene.fog = fog; f.rig.root.rotation.y = ry; rt.dispose();
-  const x = $('face').getContext('2d'), im = x.createImageData(w, w); for (let y = 0; y < w; y++) im.data.set(b.subarray((w - 1 - y) * w * 4, (w - y) * w * 4), y * w * 4); x.putImageData(im, 0, 0);
+  const x = $('face').getContext('2d'), im = x.createImageData(w, w); for (let y = 0; y < w; y++) im.data.set(b.subarray((w - 1 - y) * w * 4, (w - y) * w * 4), y * w * 4); x.putImageData(im, 0, 0); document.querySelector('#cut canvas').getContext('2d').drawImage($('face'), 0, 0);
 }
 
 // ── 標題畫面與選項
 if (matchMedia('(prefers-reduced-motion:reduce)').matches) $('oF').checked = false;
 $('oN').oninput = (e) => { $('oNo').textContent = e.target.value; g.crowd.setCount(+e.target.value); }; $('oS').oninput = (e) => (g.input.sens = +e.target.value); $('oV').oninput = (e) => g.audio.setVol(+e.target.value); $('oQ').onchange = (e) => { quality = +e.target.value; resize(); };
-g.start = () => { g.audio.init(); g.audio.play('gong'); g.started = g.input.enabled = true; $('title').hidden = true; $('hud').hidden = false; canvas.focus(); g.input.lock(canvas); };
+g.start = () => { g.audio.init(); g.audio.play('gong'); const first = !g.begun; g.begun = true; g.started = g.input.enabled = true; $('title').hidden = true; $('hud').hidden = false; canvas.focus(); g.input.lock(canvas); if (first) g.voice.say('start'); };
 $('go').onclick = () => g.start();
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && g.started && g.lab.el.hidden) { g.input.enabled = g.started = false; g.input.held = {}; $('title').hidden = false; $('goT').textContent = '繼續'; } });
 

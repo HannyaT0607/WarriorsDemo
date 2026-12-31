@@ -35,12 +35,13 @@ export class Crowd {
   constructor(game, max = 420) {
     this.game = game; this.max = max; this.count = 0; this.u = []; const g = geos();
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.12, side: 2 });
-    this.hero = { value: new THREE.Vector3(0, 0, -6) };
+    this.cine = { value: 0 }; this.hero = { value: new THREE.Vector3(0, 0, -6) };
     // 擋在鏡頭與主角之間、或貼臉的雜兵以網點淡出，保持主角永遠看得見
-    const FADE = 'float ht=vViewPosition.z/-heroV.z;float cor=1.-smoothstep(.55,1.15,length(-vViewPosition.xy-heroV.xy*ht));float fd=max(cor*smoothstep(.93,.8,ht),1.-smoothstep(1.4,2.8,vViewPosition.z));float dth=fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));if(fd*.9>dth)discard;';
-    mat.onBeforeCompile = (s) => { s.uniforms.heroV = this.hero; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 heroV;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FADE).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat rf=pow(1.-saturate(dot(normalize(normal),normalize(vViewPosition))),3.);totalEmissiveRadiance+=vec3(.55,.32,.5)*rf*.5;\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance+=max(vColor.rgb-vec3(1.),0.)*.5;\n#endif'); };
+    const FADE = 'float ht=vViewPosition.z/-heroV.z;float cor=1.-smoothstep(.55+cineV*1.1,1.15+cineV*1.3,length(-vViewPosition.xy-heroV.xy*ht));float fd=max(cor*smoothstep(.93,.8,ht),1.-smoothstep(1.4,2.8,vViewPosition.z));float dth=fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));if(fd*mix(.9,1.02,cineV)>dth)discard;';
+    mat.onBeforeCompile = (s) => { s.uniforms.heroV = this.hero; s.uniforms.cineV = this.cine; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 heroV;uniform float cineV;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FADE).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat rf=pow(1.-saturate(dot(normalize(normal),normalize(vViewPosition))),3.);totalEmissiveRadiance+=vec3(.55,.32,.5)*rf*.5;\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance+=max(vColor.rgb-vec3(1.),0.)*.5;\n#endif'); };
+    const eyeMat = new THREE.MeshBasicMaterial({ color: '#8ff6ff' }); eyeMat.onBeforeCompile = (s) => { s.uniforms.heroV = this.hero; s.uniforms.cineV = this.cine; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vViewPosition;').replace('#include <project_vertex>', '#include <project_vertex>\nvViewPosition=-mvPosition.xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vViewPosition;uniform vec3 heroV;uniform float cineV;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FADE); };
     const mk = (geo, m = mat, n = max, col = true) => { const x = new THREE.InstancedMesh(geo, m, n); x.instanceMatrix.setUsage(THREE.DynamicDrawUsage); x.frustumCulled = false; x.castShadow = x.receiveShadow = col; if (col) x.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); game.scene.add(x); return x; };
-    this.m = { torso: mk(g.torso), armL: mk(g.armL), armR: mk(g.armR), legL: mk(g.leg), legR: mk(g.leg.clone()), eyes: mk(g.eyes, new THREE.MeshBasicMaterial({ color: '#8ff6ff' }), max, false), crest: mk(g.crest, mat, 8) };
+    this.m = { torso: mk(g.torso), armL: mk(g.armL), armR: mk(g.armR), legL: mk(g.leg), legR: mk(g.leg.clone()), eyes: mk(g.eyes, eyeMat, max, false), crest: mk(g.crest, mat, 8) };
     this.blob = mk(new THREE.CircleGeometry(0.42, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0a0414, transparent: true, opacity: 0.35, depthWrite: false }), max, false);
     this.blob.renderOrder = -1;
     this.R = new Float32Array(9); this.grid = new Map(); this.shapeN = 0;
@@ -149,7 +150,7 @@ export class Crowd {
       const bs = s * Math.max(0.3, 1 - e.y * 0.16) * (e.st === ST.SPAWN ? 0.6 : 1), o = i * 16; bl[o] = bs; bl[o + 5] = 1; bl[o + 10] = bs; bl[o + 12] = e.x; bl[o + 13] = 0.025; bl[o + 14] = e.z; bl[o + 15] = 1;
     }
     for (const k in M) { M[k].count = k === 'crest' ? nc : n; M[k].instanceMatrix.needsUpdate = true; if (M[k].instanceColor) M[k].instanceColor.needsUpdate = true; }
-    this.hero.value.set(this.game.fighter.pos.x, this.game.fighter.y + 1.1, this.game.fighter.pos.z).applyMatrix4(this.game.camera.matrixWorldInverse);
+    this.cine.value = this.game.cam?.cine || 0; this.hero.value.set(this.game.fighter.pos.x, this.game.fighter.y + 1.1, this.game.fighter.pos.z).applyMatrix4(this.game.camera.matrixWorldInverse);
     this.blob.count = n; this.blob.instanceMatrix.needsUpdate = true;
   }
 }

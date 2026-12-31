@@ -4,55 +4,69 @@ import * as THREE from 'three';
 
 const V = () => new THREE.Vector3();
 const D = Math.PI / 180;
-// 姿勢欄位 → 在 Float32Array 內的位移與長度
-export const CH = {
-  hip: [0, 3], // 骨盆位移 x,y,z（相對站姿）
-  hr: [3, 3], // 骨盆旋轉 pitch,yaw,roll
-  sp: [6, 3], // 脊椎旋轉（腰＋胸）
-  hd: [9, 3], // 頭部旋轉
-  fl: [12, 5], // 左腳 x,y,z,yaw,pitch（pitch 正值＝踮腳）
-  fr: [17, 5], // 右腳
-  g: [22, 3], // 右手握把位置
-  w: [25, 2], // 刀身方向 yaw,pitch（yaw 可超過 360 做迴旋）
-  lh: [27, 1], // 左手握在柄上的距離；填 null 代表左手放開
-  lw: [28, 1], // （內部）左手貼柄權重
-  lp: [29, 3], // 左手放開時的位置
-  ry: [32, 1], // 整個身體額外旋轉
-  up: [33, 1], // 整個身體離地高度
+// ── 骨架規格：每個角色可以覆寫任何一項（單位：公尺）
+export const HUMAN = {
+  hipY: 0.98, hipW: 0.1, hipDrop: -0.05, // 骨盆高度、髖關節左右距離與下移
+  waist: 0.1, chest: 0.16, neck: 0.33, neckZ: 0.01, // 往上各節長度
+  shoulder: [0.225, 0.2, 0], ua: 0.3, fa: 0.34, // 肩位置、上臂、前臂（含手掌中心）
+  th: 0.45, sh: 0.45, ankle: 0.09, // 大腿、小腿、腳踝離地
+  offhand: false, // true：左手另有一把武器（骨頭 weapon2，用 w2 控制方向）
+  extra: [], // 附加骨：{ name, parent, at:[x,y,z], rot:[p,y,r], sway:{ amp:[p,y,r], speed, phase } }
 };
-export const PN = 34;
-export const BASE = {
-  hip: [0, -0.07, 0], hr: [4, -28, 0], sp: [6, -12, 0], hd: [-6, 38, 0],
-  fl: [0.17, 0, 0.3, 8, 0], fr: [-0.22, 0, -0.27, -48, 0],
-  g: [-0.3, 1.08, 0.06], w: [28, -14], lh: 0.42, lp: [0.42, 1.1, 0.2], ry: 0, up: 0,
-};
+// 姿勢欄位與長度
+const FIELDS = [
+  ['hip', 3], // 骨盆位移 x,y,z（相對站姿）
+  ['hr', 3], // 骨盆旋轉 pitch,yaw,roll
+  ['sp', 3], // 脊椎旋轉（腰＋胸）
+  ['hd', 3], // 頭部旋轉
+  ['fl', 5], // 左腳 x,y,z,yaw,pitch（pitch 正值＝踮腳）
+  ['fr', 5], // 右腳
+  ['g', 3], // 右手握把位置
+  ['w', 2], // 刀身方向 yaw,pitch（可超過 360 做迴旋）
+  ['lh', 1], // 左手握在柄上的距離；填 null 代表左手放開
+  ['lw', 1], // （內部）左手貼柄權重
+  ['lp', 3], // 左手放開時的位置
+  ['ry', 1], // 整個身體額外旋轉
+  ['up', 1], // 整個身體離地高度
+];
+const BONES = ['pelvis', 'waist', 'chest', 'head', 'uaL', 'faL', 'haL', 'uaR', 'faR', 'haR', 'thL', 'shL', 'ftL', 'thR', 'shR', 'ftR', 'weapon'];
 
-export function writePose(out, p) {
-  for (const k in p) {
-    if (k === 't') continue;
-    const c = CH[k];
-    if (!c) throw new Error('未知的姿勢欄位：' + k);
-    if (k === 'lh') {
-      if (p.lh === null) out[CH.lw[0]] = 0;
-      else { out[CH.lw[0]] = 1; out[c[0]] = p.lh; }
-    } else if (c[1] === 1) out[c[0]] = p[k];
-    else for (let i = 0; i < p[k].length; i++) out[c[0] + i] = p[k][i];
+// 一個角色一套 Skeleton：骨長、附加骨、姿勢欄位、基準站姿全部獨立
+export class Skeleton {
+  constructor(spec = {}, base) {
+    Object.assign(this, HUMAN, spec); this.CH = {}; let n = 0;
+    const add = (k, l) => { if (this.CH[k]) throw new Error('骨頭名稱與姿勢欄位重複：' + k); this.CH[k] = [n, l]; n += l; };
+    for (const [k, l] of FIELDS) add(k, l); if (this.offhand) add('w2', 2); for (const e of this.extra) add(e.name, 3);
+    this.PN = n; this.bones = [...BONES, ...(this.offhand ? ['weapon2'] : []), ...this.extra.map((e) => e.name)]; this.base = base;
   }
-  return out;
-}
-export const basePose = () => writePose(new Float32Array(PN), BASE);
-
-// 關鍵影格 → 單調三次曲線（PCHIP）：流暢、不會過衝，兩個相同的 key 就是定格。
-export function compileClip(keys) {
-  const T = [], P = [], cur = basePose();
-  for (const k of keys) { writePose(cur, k); T.push(k.t); P.push(cur.slice()); }
-  const n = T.length, M = P.map(() => new Float32Array(PN));
-  for (let c = 0; c < PN; c++) for (let i = 1; i < n - 1; i++) {
-    const h0 = T[i] - T[i - 1], h1 = T[i + 1] - T[i];
-    const d0 = (P[i][c] - P[i - 1][c]) / h0, d1 = (P[i + 1][c] - P[i][c]) / h1;
-    if (d0 * d1 > 0) { const a = 2 * h1 + h0, b = h1 + 2 * h0; M[i][c] = (a + b) / (a / d0 + b / d1); }
+  basePose() { return this.write(new Float32Array(this.PN), this.base); }
+  write(out, p) {
+    for (const k in p) {
+      if (k === 't' || k === 'base') continue; const c = this.CH[k]; if (!c) throw new Error('未知的姿勢欄位：' + k);
+      if (k === 'lh') { if (p.lh === null) out[this.CH.lw[0]] = 0; else { out[this.CH.lw[0]] = 1; out[c[0]] = p.lh; } }
+      else if (c[1] === 1) out[c[0]] = p[k]; else for (let i = 0; i < p[k].length; i++) out[c[0] + i] = p[k][i];
+    }
+    return out;
   }
-  return { T, P, M, n };
+  // 關鍵影格 → 單調三次曲線（PCHIP）：流暢、不會過衝，兩個相同的 key 就是定格。
+  compile(keys) {
+    const T = [], P = [], cur = this.basePose(), PN = this.PN;
+    for (const k of keys) { if (k.base) { const prev = cur.slice(); this.write(cur, this.base); this.unwind(cur, prev); } this.write(cur, k); T.push(k.t); P.push(cur.slice()); }
+    const n = T.length, M = P.map(() => new Float32Array(PN));
+    for (let c = 0; c < PN; c++) for (let i = 1; i < n - 1; i++) {
+      const h0 = T[i] - T[i - 1], h1 = T[i + 1] - T[i], d0 = (P[i][c] - P[i - 1][c]) / h0, d1 = (P[i + 1][c] - P[i][c]) / h1;
+      if (d0 * d1 > 0) { const a = 2 * h1 + h0, b = h1 + 2 * h0; M[i][c] = (a + b) / (a / d0 + b / d1); }
+    }
+    return { T, P, M, n };
+  }
+  // 混接前把角度繞到最近的等價表示，避免武器與身體亂轉
+  unwind(a, b) {
+    const near = (x, y) => x + 360 * Math.round((y - x) / 360), C = this.CH; a[C.ry[0]] = near(a[C.ry[0]], b[C.ry[0]]);
+    for (const k of ['w', 'w2']) if (C[k]) {
+      const i = C[k][0], j = i + 1, y1 = near(a[i], b[i]), p1 = near(a[j], b[j]), y2 = near(a[i] + 180, b[i]), p2 = near(180 - a[j], b[j]);
+      if (Math.abs(y1 - b[i]) + Math.abs(p1 - b[j]) <= Math.abs(y2 - b[i]) + Math.abs(p2 - b[j])) { a[i] = y1; a[j] = p1; } else { a[i] = y2; a[j] = p2; }
+    }
+  }
 }
 export function sampleClip(clip, t, out) {
   const { T, P, M, n } = clip;
@@ -62,12 +76,10 @@ export function sampleClip(clip, t, out) {
   const h = T[i + 1] - T[i], s = (t - T[i]) / h, s2 = s * s, s3 = s2 * s;
   const a = 2 * s3 - 3 * s2 + 1, b = (s3 - 2 * s2 + s) * h, c = 3 * s2 - 2 * s3, d = (s3 - s2) * h;
   const p0 = P[i], p1 = P[i + 1], m0 = M[i], m1 = M[i + 1];
-  for (let k = 0; k < PN; k++) out[k] = a * p0[k] + b * m0[k] + c * p1[k] + d * m1[k];
+  for (let k = 0; k < out.length; k++) out[k] = a * p0[k] + b * m0[k] + c * p1[k] + d * m1[k];
   return out;
 }
 
-const BONES = ['pelvis', 'waist', 'chest', 'head', 'uaL', 'faL', 'haL', 'uaR', 'faR', 'haR', 'thL', 'shL', 'ftL', 'thR', 'shR', 'ftR', 'weapon'];
-const L = { ua: 0.3, fa: 0.34, th: 0.45, sh: 0.45, ankle: 0.09 };
 const _e = new THREE.Euler(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
 const X = V(), Y = V(), Z = V(), t1 = V(), t2 = V(), t3 = V(), t4 = V(), t5 = V();
 
@@ -88,42 +100,70 @@ function ik(root, target, l1, l2, pole, joint, end) {
 }
 
 export class Rig {
-  constructor() {
+  constructor(sk) {
+    this.sk = sk; this.time = 0;
     this.root = new THREE.Group(); // 世界座標與面向
     this.body = new THREE.Group(); // ry / up
     this.root.add(this.body);
     this.b = {};
-    for (const n of BONES) { const g = new THREE.Group(); g.name = n; this.b[n] = g; this.body.add(g); }
-    this.edge = new THREE.Vector3(0, -1, 0.2).normalize();
-    this.tipPrev = V(); this.tip = V(); this.tipSpeed = 0; this.dir = V();
-    this.first = true;
+    for (const n of sk.bones) { const g = new THREE.Group(); g.name = n; this.b[n] = g; this.body.add(g); }
+    const wpn = () => ({ edge: new THREE.Vector3(0, -1, 0.2).normalize(), prev: V(), tip: V(), dir: V(), speed: 0, first: true });
+    this.wp = wpn(); this.wp2 = sk.offhand ? wpn() : null; this.dir = this.wp.dir; this.restPose();
+  }
+  // 綁定姿勢（手腳自然下垂），給蒙皮網格計算 inverse bind 用
+  restPose() {
+    const k = this.sk, b = this.b, set = (n, x, y, z) => { b[n].position.set(x, y, z); b[n].quaternion.identity(); };
+    const cy = k.hipY + k.waist + k.chest; set('pelvis', 0, k.hipY, 0); set('waist', 0, k.hipY + k.waist, 0); set('chest', 0, cy, 0); set('head', 0, cy + k.neck, k.neckZ);
+    for (const [S, s] of [['L', 1], ['R', -1]]) {
+      const x = s * k.shoulder[0], y = cy + k.shoulder[1], z = k.shoulder[2]; set('ua' + S, x, y, z); set('fa' + S, x, y - k.ua, z); set('ha' + S, x, y - k.ua - k.fa, z);
+      const h = k.hipY + k.hipDrop; set('th' + S, s * k.hipW, h, 0); set('sh' + S, s * k.hipW, h - k.th, 0); set('ft' + S, s * k.hipW, h - k.th - k.sh, 0);
+    }
+    set('weapon', 0, 0, 0); if (b.weapon2) set('weapon2', 0, 0, 0); this._extra(null, 0); this.root.updateMatrixWorld(true);
+  }
+  _extra(p, dt) {
+    this.time += dt; for (const e of this.sk.extra) {
+      const o = this.b[e.name], P = this.b[e.parent], r = e.rot || [0, 0, 0], i = this.sk.CH[e.name][0], w = e.sway, s = w && p ? Math.sin(this.time * (w.speed || 2) + (w.phase || 0)) : 0, A = w?.amp || [0, 0, 0];
+      _q.setFromEuler(_e.set((r[0] + (p ? p[i] : 0) + A[0] * s) * D, (r[1] + (p ? p[i + 1] : 0) + A[1] * s) * D, (r[2] + (p ? p[i + 2] : 0) + A[2] * s) * D, 'YXZ'));
+      o.quaternion.copy(P.quaternion).multiply(_q); o.position.set(...e.at).applyQuaternion(P.quaternion).add(P.position);
+    }
+  }
+  _aim(o, W, dt) { // 刀刃自動對準揮動方向
+    const dir = W.dir, e = W.edge; t1.copy(o.position).addScaledVector(dir, 1.5); this.body.localToWorld(W.tip.copy(t1)); if (W.first) { W.prev.copy(W.tip); W.first = false; }
+    if (dt > 0) {
+      const v = t2.subVectors(W.tip, W.prev); W.speed = v.length() / dt; this.body.getWorldQuaternion(_q).invert(); v.applyQuaternion(_q); v.addScaledVector(dir, -v.dot(dir));
+      e.addScaledVector(dir, -e.dot(dir)); if (e.lengthSq() < 1e-4) e.set(0, -1, 0).addScaledVector(dir, dir.y); e.normalize();
+      let k = 0; if (W.speed > 5) { v.normalize(); k = 38; } else if (Math.abs(dir.y) < 0.9) { v.set(0, -1, 0).addScaledVector(dir, dir.y).normalize(); k = 5; }
+      if (k) e.applyAxisAngle(dir, Math.atan2(t3.crossVectors(e, v).dot(dir), e.dot(v)) * (1 - Math.exp(-dt * k)));
+      W.prev.copy(W.tip);
+    }
+    orient(o, dir, e);
   }
   apply(p, dt) {
-    const b = this.b;
-    this.body.rotation.y = p[CH.ry[0]] * D; this.body.position.y = p[CH.up[0]];
+    const b = this.b, L = this.sk, C = L.CH;
+    this.body.rotation.y = p[C.ry[0]] * D; this.body.position.y = p[C.up[0]];
     const pel = b.pelvis, wa = b.waist, ch = b.chest, hd = b.head;
     eul(pel.quaternion, p, 3);
-    const px = p[0], pz = p[2]; let py = 0.98 + p[1];
+    const px = p[0], pz = p[2]; let py = L.hipY + p[1];
     // 腳搆不到地時自動壓低重心，避免浮空
     const LM = (L.th + L.sh) * 0.99;
     for (const s of [0, 1]) {
-      const o = s ? 17 : 12, hx = px + (s ? -0.1 : 0.1), dx = p[o] - hx, dz = p[o + 2] - pz, h2 = dx * dx + dz * dz;
+      const o = s ? 17 : 12, hx = px + (s ? -L.hipW : L.hipW), dx = p[o] - hx, dz = p[o + 2] - pz, h2 = dx * dx + dz * dz;
       const ay = p[o + 1] + L.ankle + Math.sin(Math.max(0, p[o + 4]) * D) * 0.15;
-      py = Math.min(py, ay + 0.05 + Math.sqrt(Math.max(0.05, LM * LM - h2)));
+      py = Math.min(py, ay - L.hipDrop + Math.sqrt(Math.max(0.05, LM * LM - h2)));
     }
     pel.position.set(px, py, pz);
-    wa.position.set(0, 0.1, 0).applyQuaternion(pel.quaternion).add(pel.position);
+    wa.position.set(0, L.waist, 0).applyQuaternion(pel.quaternion).add(pel.position);
     wa.quaternion.copy(pel.quaternion).multiply(eul(_q, p, 6, 0.45));
-    ch.position.set(0, 0.16, 0).applyQuaternion(wa.quaternion).add(wa.position);
+    ch.position.set(0, L.chest, 0).applyQuaternion(wa.quaternion).add(wa.position);
     ch.quaternion.copy(wa.quaternion).multiply(eul(_q, p, 6, 0.55));
-    hd.position.set(0, 0.33, 0.01).applyQuaternion(ch.quaternion).add(ch.position);
+    hd.position.set(0, L.neck, L.neckZ).applyQuaternion(ch.quaternion).add(ch.position);
     hd.quaternion.copy(ch.quaternion).multiply(eul(_q, p, 9));
 
     // ── 武器與右手
     const yaw = p[25] * D, pit = p[26] * D;
     const dir = this.dir.set(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), Math.cos(yaw) * Math.cos(pit));
-    const shR = t3.set(-0.225, 0.2, 0).applyQuaternion(ch.quaternion).add(ch.position).clone();
-    const shL = t3.set(0.225, 0.2, 0).applyQuaternion(ch.quaternion).add(ch.position).clone();
+    const shR = t3.set(-L.shoulder[0], L.shoulder[1], L.shoulder[2]).applyQuaternion(ch.quaternion).add(ch.position).clone();
+    const shL = t3.set(L.shoulder[0], L.shoulder[1], L.shoulder[2]).applyQuaternion(ch.quaternion).add(ch.position).clone();
     const hand = V(), elbow = V(), pole = V();
     pole.set(-0.75, -0.8, -0.55).applyQuaternion(ch.quaternion);
     ik(shR, t4.set(p[22], p[23], p[24]), L.ua, L.fa, pole, elbow, hand);
@@ -141,42 +181,29 @@ export class Rig {
     this._limb(b.uaL, b.faL, b.haL, shL, elbowL, handL, pole);
 
     // ── 腿
-    this._leg(p, 12, 0.1, b.thL, b.shL, b.ftL, pel);
-    this._leg(p, 17, -0.1, b.thR, b.shR, b.ftR, pel);
+    this._leg(p, 12, L.hipW, b.thL, b.shL, b.ftL, pel);
+    this._leg(p, 17, -L.hipW, b.thR, b.shR, b.ftR, pel);
 
-    // ── 刀刃自動對準揮動方向
-    this.root.updateMatrixWorld(); // body 矩陣
-    t1.copy(hand).addScaledVector(dir, 1.5);
-    this.body.localToWorld(this.tip.copy(t1));
-    if (this.first) { this.tipPrev.copy(this.tip); this.first = false; }
-    if (dt > 0) {
-      const v = t2.subVectors(this.tip, this.tipPrev); this.tipSpeed = v.length() / dt;
-      _q.copy(this.body.getWorldQuaternion(_q)).invert(); v.applyQuaternion(_q); v.addScaledVector(dir, -v.dot(dir));
-      this.edge.addScaledVector(dir, -this.edge.dot(dir)); if (this.edge.lengthSq() < 1e-4) this.edge.set(0, -1, 0).addScaledVector(dir, dir.y);
-      this.edge.normalize();
-      if (this.tipSpeed > 5) {
-        v.normalize();
-        const ang = Math.atan2(t3.crossVectors(this.edge, v).dot(dir), this.edge.dot(v));
-        this.edge.applyAxisAngle(dir, ang * (1 - Math.exp(-dt * 38)));
-      } else if (Math.abs(dir.y) < 0.9) {
-        v.set(0, -1, 0).addScaledVector(dir, dir.y).normalize();
-        const ang = Math.atan2(t3.crossVectors(this.edge, v).dot(dir), this.edge.dot(v));
-        this.edge.applyAxisAngle(dir, ang * (1 - Math.exp(-dt * 5)));
-      }
-      this.tipPrev.copy(this.tip);
-    }
-    orient(wp, dir, this.edge);
+    // ── 武器朝向
+    this.root.updateMatrixWorld(); this._aim(wp, this.wp, dt);
+    if (this.wp2) { const i = C.w2[0], y = p[i] * D, q = p[i + 1] * D; this.wp2.dir.set(Math.sin(y) * Math.cos(q), Math.sin(q), Math.cos(y) * Math.cos(q)); b.weapon2.position.copy(handL); this._aim(b.weapon2, this.wp2, dt); }
     // 拳頭握向刀柄
-    for (const [h, f] of [[b.haR, b.faR], [b.haL, b.faL]]) { t1.set(0, 1, 0).applyQuaternion(f.quaternion); if (h === b.haR || p[28] > 0.5) orient(h, t1.addScaledVector(dir, -t1.dot(dir)), dir); else h.quaternion.copy(f.quaternion); }
+    for (const [h, f] of [[b.haR, b.faR], [b.haL, b.faL]]) { const d = h === b.haR || p[28] > 0.5 ? dir : this.wp2?.dir; t1.set(0, 1, 0).applyQuaternion(f.quaternion); if (d) orient(h, t1.addScaledVector(d, -t1.dot(d)), d); else h.quaternion.copy(f.quaternion); }
+    this._extra(p, dt);
     this.root.updateMatrixWorld(true);
   }
   _limb(u, f, h, a, j, e, pole) {
-    u.position.copy(a); orient(u, t3.subVectors(a, j), pole);
-    f.position.copy(j); orient(f, t3.subVectors(j, e), pole);
-    h.position.copy(e);
+    const s = u === this.b.uaL ? 1 : -1; u.position.copy(a); this._out(u, t3.subVectors(a, j), pole, s);
+    f.position.copy(j); this._out(f, t3.subVectors(j, e), pole, s); h.position.copy(e);
+  }
+  // 手臂慣例：局部 ±X 為手臂外側（左 +、右 -），+Z 為前側；肘尖在外側偏後 35 度
+  _out(o, up, pole, s) {
+    Y.copy(up).normalize(); X.copy(pole).addScaledVector(Y, -pole.dot(Y)).normalize().multiplyScalar(s); Z.crossVectors(X, Y); const c = Math.cos(0.61), n = Math.sin(0.61) * s;
+    t1.copy(X).multiplyScalar(c).addScaledVector(Z, n); Z.crossVectors(t1, Y); o.quaternion.setFromRotationMatrix(_m.makeBasis(t1, Y, Z));
   }
   _leg(p, o, hx, th, sh, ft, pel) {
-    const hip = V().set(hx, -0.05, 0).applyQuaternion(pel.quaternion).add(pel.position);
+    const L = this.sk;
+    const hip = V().set(hx, L.hipDrop, 0).applyQuaternion(pel.quaternion).add(pel.position);
     const yaw = p[o + 3] * D, pit = p[o + 4] * D, j = V(), e = V();
     const tgt = V().set(p[o], p[o + 1] + L.ankle + Math.sin(Math.max(0, pit)) * 0.15, p[o + 2]);
     const pole = V().set(Math.sin(yaw) + hx * 1.5, 0.15, Math.cos(yaw));

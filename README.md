@@ -20,6 +20,7 @@
 | 跳躍／閃避／防禦 | 空白／Shift／Q |
 | 直接出 C1–C6 | 1–6 |
 | 動作實驗室 | Tab（暫停 P、逐格 O） |
+| 角色鑑賞 | V |
 | 重置雜兵／隱藏介面 | R／H |
 
 動作實驗室可以看影格資料與時間軸、顯示判定、慢動作與逐格，並即時調整速度、範圍、傷害、頓幀、擊退、浮空，再匯出成 JSON。
@@ -29,21 +30,32 @@
 ## 專案結構
 
 ```
-characters/            角色模組
+characters/            角色模組（每個角色的骨架、站姿、招式、外觀、台詞都獨立）
   index.js             角色名冊
-  xuange/index.js      角色資料與連段表
-  xuange/moves.js      所有招式（姿勢、判定、特效、鏡頭）
-  xuange/model.js      外觀、武器、布料
-src/                   引擎：rig（IK）、fighter（狀態機）、crowd（雜兵）、vfx、world、hud、lab…
+  xuange/              完整範例，也是畫風基準
+    index.js           角色資料與連段表
+    skeleton.js        骨長、附加骨、是否雙持
+    stance.js          待機、跑步、閃避、防禦、跳躍的站姿
+    moves.js           所有招式（姿勢、判定、特效、鏡頭）
+    lines.js           台詞文字與出現時機
+    model.js  head.js  外觀、武器、布料、頭部
+  muren/index.js       最小範本：矮壯比例、雙刀、三節尾巴（?char=muren）
+src/                   引擎：rig（骨架與 IK）、stance（預設站姿）、fighter（狀態機）、crowd、voice、modelkit（建模工具）…
 vendor/three           three.js 0.187.0
 vendor/vfx             00GameDevs VFX Library（全部 109 款）
 ```
 
 ## 新增角色
 
-1. 複製 `characters/xuange` 成新資料夾，改 `id`、名稱、`strings`（連段表）。
-2. 改 `moves.js` 的招式，改 `model.js` 的外觀。
-3. 在 `characters/index.js` 登記，用 `?char=<id>` 開啟。
+1. 複製 `characters/muren`（最小）或 `characters/xuange`（完整）成新資料夾。
+2. 在 `characters/index.js` 登記，用 `?char=<id>` 開啟。
+3. 遊戲中按 V 進入角色鑑賞，可以拖曳旋轉、滾輪貼近看細節、W/S 上下移動。
+
+**骨架 `skeleton`**：可填欄位與預設值見 `src/rig.js` 的 `HUMAN`。`offhand: true` 會多出 `weapon2` 骨頭與姿勢欄位 `w2`；`extra` 可加尾巴、翅膀等附加骨，每根骨頭的名字會自動成為姿勢欄位（`[pitch, yaw, roll]`）。
+
+**站姿 `stance`**：`base` 是基準站姿，招式最後寫 `{ t: 34, base: true }` 就會回到這裡。`idle`、`run`、`dodge`、`guard`、`air` 都是函式，沒寫的用 `src/stance.js` 的預設。連段長度由 `strings` 決定，普攻與 C 技幾段都可以，沒有無雙或空中技也能跑。
+
+**台詞 `lines`**：鍵值是招式 id 或 `start`、`idle`、`officer`、`ko100`、`ko500`，值是一句或多句文字，`chance` 設定出現機率。無雙起手的台詞會用橫幅切入。
 
 ## 動作模組格式
 

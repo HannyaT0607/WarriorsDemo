@@ -17,7 +17,7 @@ export class World {
       vec3 c=mix(vec3(.93,.52,.27),vec3(.62,.24,.36),smoothstep(-.02,.16,h));c=mix(c,vec3(.27,.13,.36),smoothstep(.1,.42,h));c=mix(c,vec3(.07,.05,.17),smoothstep(.35,.95,h));
       vec3 ax=normalize(vec3(.18,.46,1.));float ca=dot(n,ax);vec3 u=normalize(cross(ax,vec3(0,1,0))),v=cross(u,ax);vec2 q=vec2(dot(n,u),dot(n,v))/max(ca,.05);float r=length(q),a=atan(q.y,q.x);
       float sw=a*1.+3.2*log(r+.05)+t*.05;vec2 sp=vec2(cos(sw),sin(sw))*(r*2.4+.6);float cl=fbm(sp*1.5+t*.01);float front=smoothstep(.05,.3,ca);
-      float w1=fbm(vec2(atan(n.x,n.z)*2.6,h*7.)+vec2(t*.012,0.));float cloud=mix(w1,cl,front*smoothstep(1.7,.2,r));
+      float w1=fbm(n.xz/(abs(h)*1.4+.22)*vec2(1.1,1.1)+vec2(t*.012,h*3.));float cloud=mix(w1,cl,front*smoothstep(1.7,.2,r));
       vec3 lit=mix(vec3(.34,.15,.36),vec3(1.,.6,.38),smoothstep(.5,.02,h));c=mix(c,lit,smoothstep(.44,.78,cloud)*.75);
       float eye=exp(-r*r*16.);float rim=exp(-pow((r-.2)*13.,2.));c=mix(c,vec3(.02,.01,.06),smoothstep(.19,.12,r)*front);c+=front*(vec3(1.,.72,.5)*rim*(.55+.7*cl)+vec3(.45,.3,.9)*exp(-r*3.2)*.55);
       float arc=smoothstep(.985,1.,sin(a*3.+cl*9.+t*.3))*exp(-r*2.5)*front;c+=vec3(.6,.7,1.)*arc*.35;

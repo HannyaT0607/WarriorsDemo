@@ -4,7 +4,7 @@ const v = new THREE.Vector3();
 export class Cloth {
   // o: { cols, rows, len, width(r)->寬度倍率, pins:[[x,y,z]..左→右 bone 局部座標], bone, mat, stiff, wind, grav }
   constructor(scene, o) {
-    Object.assign(this, { drag: 0.965, grav: 13, wind: 1, back: 0 }, o);
+    Object.assign(this, { drag: 0.965, grav: 13, wind: 1, back: 0, pad: 0 }, o);
     const { cols: C, rows: R } = this, n = C * R;
     this.p = new Float32Array(n * 3); this.q = new Float32Array(n * 3);
     const uv = new Float32Array(n * 2), idx = [];
@@ -45,7 +45,7 @@ export class Cloth {
   }
   step(h, balls) {
     const { cols: C, rows: R, p, q, seg } = this, n = C * R; this.t += h; this.pin();
-    const wx = Math.sin(this.t * 1.3) * 1.6 * this.wind, wz = (1.2 + Math.sin(this.t * 2.1)) * 1.4 * this.wind;
+    const wx = Math.sin(this.t * 1.3) * 1.6 * this.wind, wz = -(1.2 + Math.sin(this.t * 2.1)) * 1.4 * this.wind;
     for (let i = C; i < n; i++) {
       const k = i * 3, r = (i / C) | 0, fl = Math.sin(this.t * 7 + r * 1.1 + (i % C)) * 1.5 * this.wind;
       for (let a = 0; a < 3; a++) {
@@ -63,7 +63,7 @@ export class Cloth {
         const k = i * 3;
         for (const b of balls) {
           const x = p[k] - b.x, y = p[k + 1] - b.y, z = p[k + 2] - b.z, d = x * x + y * y + z * z;
-          if (d < b.r * b.r && d > 1e-6) { const s = b.r / Math.sqrt(d); p[k] = b.x + x * s; p[k + 1] = b.y + y * s; p[k + 2] = b.z + z * s; }
+          const R0 = b.r + this.pad; if (d < R0 * R0 && d > 1e-6) { const s = R0 / Math.sqrt(d); p[k] = b.x + x * s; p[k + 1] = b.y + y * s; p[k + 2] = b.z + z * s; }
         }
         if (p[k + 1] < 0.03) { p[k + 1] = 0.03; q[k] += (p[k] - q[k]) * 0.5; q[k + 2] += (p[k + 2] - q[k + 2]) * 0.5; }
       }
