@@ -6,7 +6,7 @@ export class HUD {
     $('moves').tBodies[0].innerHTML = rows.map((id) => { const m = c.moves[id]; return `<tr><td>${m.input}</td><td>${m.name}</td><td>${m.note || ''}</td></tr>`; }).join('');
     this.map = $('map').getContext('2d'); this.ko = 0; this.hits = 0; this.hitT = 0; this.mvT = 0; this.mt = 0; this.chain = [];
   }
-  pop(e) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+  pop(e) { const b = e.querySelector('b'); b.getAnimations().forEach((a) => a.cancel()); b.animate([{ transform: 'scale(1.35)', color: '#ffd777' }, { transform: 'none' }], { duration: 140 }); }
   addHits(n) { this.hits += n; this.hitT = 2.2; $('hitN').textContent = this.hits; $('hits').classList.add('on'); this.pop($('hits')); }
   addKO(e) {
     this.ko++; $('koN').textContent = this.ko; this.pop($('ko')); if (this.ko === 100 || this.ko === 500) this.g.voice?.say('ko' + this.ko);

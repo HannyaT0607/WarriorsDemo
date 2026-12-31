@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createVFX } from '../vendor/vfx/index.js';
 // 函式庫部分「爆炸類」特效以中心為原點，需要抬高才會貼地（單位：size=1 時）
 const LIFT = { shockwave: 1.02, 'thunder-strike': 1.02, 'energy-burst': 1.02, 'wind-vortex': 1.02 };
-const TOP = 6;
+const TOP = 7;
 export class VFX {
   constructor(game) { this.game = game; this.pool = new Map(); this.live = []; this.light = new THREE.PointLight('#8fc8ff', 0, 16, 1.6); this.light.position.y = 2; game.scene.add(this.light); }
   key(e) { return e.id + JSON.stringify(e.opts || {}); }
@@ -12,6 +12,8 @@ export class VFX {
     const fx = await createVFX(e.id, e.opts || {}), holder = new THREE.Group(); holder.add(fx.group); holder.visible = false;
     // 移除特效自帶燈光，避免燈光數量變動造成全場 shader 重編譯而卡頓
     const L = []; fx.group.traverse((o) => { if (o.isLight) L.push(o); if (o.isMesh || o.isPoints) o.frustumCulled = false; }); L.forEach((o) => { o.intensity = 0; o.visible = false; });
+    // 折射材質會讓整個場景多畫一次，拿掉；刀光本體不受影響
+    const T = []; fx.group.traverse((o) => { if ([].concat(o.material || []).some((m) => m.transmission > 0)) T.push(o); }); T.forEach((o) => o.removeFromParent());
     this.game.scene.add(holder); const s = { fx, holder, k, busy: false }; this.pool.get(k).push(s); return s;
   }
   async preload(char, onStep) {
@@ -21,7 +23,7 @@ export class VFX {
   }
   // 每款特效實際畫一次，把 shader 編譯留在載入畫面
   async warm(renderer, cam, onStep) {
-    const all = [...this.pool.values()].map((l) => l[0]); let i = 0;
+    const all = [...this.pool.values()].flat(); let i = 0; // 每一個實例都要畫過，GPU 緩衝才會先上傳
     for (const s of all) { s.holder.visible = true; s.holder.position.set(0, 0, 0); s.fx.setCameraPosition?.(cam.position); for (const t of [0.05, 0.2, 0.3]) s.fx.update(t, cam); renderer.compile(this.game.scene, cam); renderer.render(this.game.scene, cam); s.holder.visible = false; onStep?.(++i / all.length); await new Promise((r) => setTimeout(r)); }
   }
   get(e) {
@@ -30,7 +32,7 @@ export class VFX {
     return s;
   }
   spawn(e, f, pos, yaw) {
-    if (this.live.length >= TOP * 3) return; const s = this.get(e); if (!s) return;
+    if (this.live.length >= TOP * 2) return; const s = this.get(e); if (!s) return;
     const y = yaw ?? f.yaw, [ax, ay, az] = e.at || [0, 0, 0], p = pos || f.pos, S = Math.sin(y), C = Math.cos(y);
     s.busy = true; s.age = 0; s.e = e; s.life = e.life || 99; s.f = e.follow ? f : null; s.off = [ax, ay + (LIFT[e.id] || 0) * (e.opts?.size || 1), az];
     s.holder.position.set(p.x + C * ax + S * az, (pos ? p.y : 0) + s.off[1], p.z - S * ax + C * az); s.holder.rotation.y = y + ((e.turn || 0) * Math.PI) / 180; s.holder.scale.setScalar(e.scale || 1); s.holder.visible = true;

@@ -23,11 +23,11 @@ renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.N
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1, 0.1, 400);
 
 const g = (window.game = {
-  scene, camera, renderer, char: roster[Q.get('char')] || roster.xuange, freeze: 0, stop: 0, stepReq: 0, started: false,
+  scene, camera, renderer, detail: +(Q.get('detail') || 0.55), char: roster[Q.get('char')] || roster.xuange, freeze: 0, stop: 0, stepReq: 0, started: false,
   opt: { speed: 1, paused: false, boxes: false, immortal: false, infMusou: false, repeat: false },
   impact() { if ($('oF').checked) impactReq = true; },
   onHit(n, h, u, m) {
-    if (h.stop) g.stop = Math.max(g.stop, (h.stop * u.stop) / 60); g.audio.play('hit', n); g.hud.addHits(n); g.cam.shake(Math.min(0.3, 0.05 + n * 0.012));
+    if (h.stop) g.stop = Math.max(g.stop, (h.stop * u.stop) / 60); g.audio.hit(n, h.dmg > 33 || h.stop >= 5); g.hud.addHits(n); g.cam.shake(Math.min(0.3, 0.05 + n * 0.012));
     const f = g.fighter; if (!m.invincible) f.musou = Math.min(g.char.stats.musou, f.musou + Math.min(9, n * 1.1));
     const L = g.crowd.lastHit; for (let i = 0; i < Math.min(m.invincible ? 1 : 2, L.length); i++) { const e = L[(Math.random() * L.length) | 0]; g.vfx.hit(e.x, e.y + 1.1 * e.s, e.z, Math.random() * 6.28, h.dmg > 38 ? 0.62 : 0.42); }
     const o = L.find((e) => e.officer); if (o) g.hud.boss(o);
@@ -51,8 +51,8 @@ function drawMask() { // 主角剪影
   renderer.setRenderTarget(null); renderer.setClearColor(c, al); camera.layers.mask = L; scene.overrideMaterial = null; renderer.shadowMap.autoUpdate = sh; scene.background = bg;
 }
 
-let quality = +(Q.get('q') || 1.25);
-function resize() { const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio * Math.min(1, quality), quality); renderer.setPixelRatio(r); renderer.setSize(w, h, false); composer.setPixelRatio(r); composer.setSize(w, h); mask.setSize(Math.round(w * r), Math.round(h * r)); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+let quality = +(Q.get('q') || 1.25), auto = !Q.has('q'), dyn = 1;
+function resize() { const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio * Math.min(1, quality), quality) * dyn; renderer.setPixelRatio(r); renderer.setSize(w, h, false); composer.setPixelRatio(r); composer.setSize(w, h); mask.setSize(Math.round(w * r), Math.round(h * r)); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
 const v = new THREE.Vector3();
@@ -66,9 +66,10 @@ function step(real) {
     const m = f.move, on = !!m && (m.trail ? f.t >= m.trail[0] && f.t <= m.trail[1] : false); for (const s of smears) { if (on !== smearOn) on ? s.reset() : s.stop(); s.update(sim, camera); } smearOn = on;
     impact.update(dt); g.lab.update();
   }
-  g.world.update(dt, f.pos); if (g.view) g.cam.gallery(real, g.input, f); else g.cam.update(real, g.input, f); g.hud.update(dt); g.voice.update(dt);
+  g.world.update(dt, f.pos); if (g.view) g.cam.gallery(real, g.input, f); else { g.cam.update(real, g.input, f); g.crowd.write(); } g.hud.update(dt); g.voice.update(dt);
 }
-function draw() { if (impact.active) { drawMask(); composer.render(0); } else renderer.render(scene, camera); }
+let odd = 0; renderer.shadowMap.autoUpdate = false; // 陰影隔格更新
+function draw() { renderer.shadowMap.needsUpdate = g.view || (odd ^= 1) === 1; if (impact.active) { drawMask(); composer.render(0); } else renderer.render(scene, camera); }
 g.step = step; g.draw = draw;
 
 g.input.onPress = (a) => {
@@ -76,7 +77,7 @@ g.input.onPress = (a) => {
   if (a === 'view') setView(!g.view); if (a === 'camReset') g.cam.reset(f.yaw); if (a === 'reset') { g.crowd.resetAll(); f.pos.set(0, 0, 0); f.musou = g.char.stats.musou; } if (a === 'hud') $('hud').hidden = !$('hud').hidden; if (a === 'pause') g.lab.pause(); if (a === 'step') g.lab.stepOne();
 };
 
-function setView(v) { g.view = v; $('hud').style.visibility = v ? 'hidden' : ''; $('vig').hidden = v; for (const k in g.crowd.m) g.crowd.m[k].visible = !v; g.crowd.blob.visible = !v; if (v) { f.move && f.end(); g.cam.openGallery(f); } }
+function setView(v) { g.view = v; $('hud').style.visibility = v ? 'hidden' : ''; $('vig').hidden = v; g.crowd.setVisible(!v); if (v) { f.move && f.end(); g.cam.openGallery(f); } }
 g.setView = setView;
 // ── 載入：建立特效池並預編譯 shader
 const prog = (p, t) => { $('goB').style.transform = `scaleX(${p})`; if (t) $('goT').textContent = t; };
@@ -96,16 +97,24 @@ function portrait() { // 頭像直接拍模型
 
 // ── 標題畫面與選項
 if (matchMedia('(prefers-reduced-motion:reduce)').matches) $('oF').checked = false;
-$('oN').oninput = (e) => { $('oNo').textContent = e.target.value; g.crowd.setCount(+e.target.value); }; $('oS').oninput = (e) => (g.input.sens = +e.target.value); $('oV').oninput = (e) => g.audio.setVol(+e.target.value); $('oQ').onchange = (e) => { quality = +e.target.value; resize(); };
+$('oN').oninput = (e) => { $('oNo').textContent = e.target.value; g.crowd.setCount(+e.target.value); }; $('oS').oninput = (e) => (g.input.sens = +e.target.value); $('oV').oninput = (e) => g.audio.setVol(+e.target.value); $('oQ').onchange = (e) => { auto = e.target.value === 'auto'; quality = auto ? 1.25 : +e.target.value; dyn = 1; resize(); };
 g.start = () => { g.audio.init(); g.audio.play('gong'); const first = !g.begun; g.begun = true; g.started = g.input.enabled = true; $('title').hidden = true; $('hud').hidden = false; canvas.focus(); g.input.lock(canvas); if (first) g.voice.say('start'); };
 $('go').onclick = () => g.start();
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && g.started && g.lab.el.hidden) { g.input.enabled = g.started = false; g.input.held = {}; $('title').hidden = false; $('goT').textContent = '繼續'; } });
 
 // ── 主迴圈
-let last = performance.now(), intro = 0;
+// 自動解析度：連續掉幀就降、穩定有餘裕才慢慢升，避免來回跳
+const pace = { ms: 16, bad: 0, good: 0, cool: 0 };
+function adapt(ms) {
+  if (!auto || document.hidden || ms > 250) return; pace.ms += (ms - pace.ms) * 0.06; pace.cool -= ms; if (pace.cool > 0) return;
+  if (pace.ms > 19.5) { pace.good = 0; if ((pace.bad += ms) > 700 && dyn > 0.55) { dyn = Math.max(0.55, dyn * (pace.ms > 28 ? 0.8 : 0.9)); pace.bad = 0; pace.cool = 1500; resize(); } }
+  else { pace.bad = 0; if (pace.ms < 17.4 && (pace.good += ms) > 12000 && dyn < 1) { dyn = Math.min(1, dyn * 1.06); pace.good = 0; pace.cool = 3000; resize(); } }
+}
+g.perf = () => ({ fps: Math.round(1000 / pace.ms), scale: +dyn.toFixed(2) });
+let last = performance.now(), intro = 0, fpsT = 0;
 function loop(now) {
-  requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (g.manual) return;
-  if (!g.started) { intro += dt; g.world.update(dt, f.pos); f.update(dt); g.crowd.update(dt); g.particles.update(dt); g.cam.yaw += dt * 0.08; g.cam.update(dt, g.input, f); draw(); return; }
+  requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); adapt(now - last); last = now; if ((fpsT += dt) > 0.5) { fpsT = 0; const show = Q.has('fps') || !g.lab.el.hidden, e = $('fps'); e.hidden = !show; if (show) e.textContent = `${Math.round(1000 / pace.ms)} FPS　解析度 ${Math.round(dyn * 100)}%`; } if (g.manual) return;
+  if (!g.started) { intro += dt; g.world.update(dt, f.pos); f.update(dt); g.crowd.update(dt); g.particles.update(dt); g.cam.yaw += dt * 0.08; g.cam.update(dt, g.input, f); g.crowd.write(); draw(); return; }
   step(dt); draw();
 }
 if (!Q.has('manual')) requestAnimationFrame(loop); else g.manual = true;

@@ -10,40 +10,49 @@ function paint(list) { // [geo,color] → 帶頂點色的合併網格
   const m = merge(gs); m.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); return m;
 }
 const CLAY = '#b98a68', CLAY2 = '#8f6549', ARM = '#4f5a63', ARM2 = '#3a424d', RED = '#8c3630', WOOD = '#5a4232', BRONZE = '#8b9a72';
-function geos() {
-  const arm = (s) => [[at(loft([[0.04, 0.06, 0.06], [-0.12, 0.062, 0.062], [-0.27, 0.052, 0.052], [-0.5, 0.036, 0.038]], 7), 0, 0, 0), CLAY2], [at(loft([[0.07, 0.03, 0.03], [0.04, 0.085, 0.085], [-0.13, 0.1, 0.095]], 7, 0, 360, false), s * 0.015, 0, 0), ARM], [at(ball(0.045, 6, 5), 0, -0.52, 0), CLAY]];
-  const leg = () => [[loft([[0.05, 0.085, 0.09], [-0.2, 0.082, 0.085], [-0.42, 0.055, 0.06], [-0.76, 0.048, 0.052]], 7), CLAY2], [loft([[-0.44, 0.064, 0.068], [-0.72, 0.056, 0.06]], 7, 0, 360, false), ARM2], [at(box(0.1, 0.08, 0.25), 0, -0.8, 0.05), WOOD]];
+function geos(q) { // q=1 近景、q=0 遠景（約四分之一面數）
+  const N = (a, b) => (q ? a : b), pick = (l) => l.filter(([, , far]) => q || far !== 0).map((x) => x.slice(0, 2));
+  const arm = (s) => [[loft(q ? [[0.04, 0.06, 0.06], [-0.12, 0.062, 0.062], [-0.27, 0.052, 0.052], [-0.5, 0.036, 0.038]] : [[0.04, 0.07, 0.07], [-0.5, 0.042, 0.042]], N(7, 4), 0, 360, false), CLAY2], [at(loft([[0.07, 0.03, 0.03], [0.04, 0.085, 0.085], [-0.13, 0.1, 0.095]], N(7, 5), 0, 360, false), s * 0.015, 0, 0), ARM], [at(new THREE.OctahedronGeometry(0.052), 0, -0.52, 0), CLAY, 0]];
+  const leg = () => [[loft(q ? [[0.05, 0.085, 0.09], [-0.2, 0.082, 0.085], [-0.42, 0.055, 0.06], [-0.76, 0.048, 0.052]] : [[0.05, 0.09, 0.09], [-0.8, 0.054, 0.058]], N(7, 4), 0, 360, false), CLAY2], [loft([[-0.44, 0.064, 0.068], [-0.72, 0.056, 0.06]], N(7, 4), 0, 360, false), ARM2, 0], [at(box(0.1, 0.08, 0.25), 0, -0.8, 0.05), WOOD]];
   return {
-    torso: paint([
-      [loft([[0.62, 0.07, 0.07], [0.58, 0.17, 0.11], [0.45, 0.205, 0.145], [0.22, 0.185, 0.14], [0.05, 0.175, 0.135]], 10), ARM],
-      [loft([[0.2, 0.196, 0.15], [0.14, 0.198, 0.152]], 10, 0, 360, false), RED], [loft([[0.08, 0.185, 0.145], [-0.14, 0.23, 0.185], [-0.32, 0.26, 0.21]], 10, 0, 360, false), CLAY2],
-      [loft([[0.06, 0.195, 0.155], [-0.13, 0.236, 0.19]], 6, -50, 50, false), ARM2],
-      [loft([[0.67, 0.075, 0.075], [0.58, 0.1, 0.095]], 8, 0, 360, false), RED],
-      [loft([[0.93, 0.03, 0.03], [0.9, 0.075, 0.085], [0.82, 0.088, 0.1], [0.72, 0.078, 0.088], [0.64, 0.045, 0.05], [0.6, 0.045, 0.05]], 9), CLAY],
-      [at(cone(0.014, 0.05, 4), 0, 0.79, 0.105, 20), CLAY], [loft([[0.945, 0.03, 0.03], [0.915, 0.088, 0.098, 0, -0.01], [0.85, 0.098, 0.108, 0, -0.014]], 9, 0, 360, false), '#3b2f2c'],
-      [at(ball(0.045, 6, 5), 0.02, 0.98, -0.03), '#3b2f2c'], [at(box(0.16, 0.02, 0.03), 0, 0.84, 0.088), '#3b2f2c'],
-    ]),
-    armL: paint(arm(1)),
-    armR: paint([...arm(-1), [at(cyl(0.014, 0.014, 2.1, 5), 0, -0.52, 0.12, 90), WOOD], [at(cone(0.04, 0.26, 4), 0, -0.52, 1.28, 90, 0, 0, 1, 1, 0.4), BRONZE], [at(cone(0.05, 0.14, 5), 0, -0.52, 1.1, -90), RED]]),
-    leg: paint(leg()),
-    eyes: merge([at(box(0.03, 0.013, 0.02), 0.034, 0.805, 0.09), at(box(0.03, 0.013, 0.02), -0.034, 0.805, 0.09)]),
-    crest: paint([[at(cone(0.05, 0.34, 6), 0, 1.12, -0.03, -18), '#c9302c'], [at(loft([[0.97, 0.06, 0.07], [0.88, 0.108, 0.118, 0, -0.01]], 10, 0, 360, false), 0, 0, 0), '#c99a45'], [at(loft([[0.62, 0.17, 0.05, 0, -0.13], [0.2, 0.26, 0.09, 0, -0.18], [-0.45, 0.36, 0.16, 0, -0.26]], 8, 90, 270, false), 0, 0, 0), '#6e1f3a'], [at(ball(0.1, 8, 6), 0.21, 0.56, 0, 0, 0, 0, 1.1, 0.8, 1), '#c99a45'], [at(ball(0.1, 8, 6), -0.21, 0.56, 0, 0, 0, 0, 1.1, 0.8, 1), '#c99a45']]),
+    torso: paint(pick([
+      [loft(q ? [[0.62, 0.07, 0.07], [0.58, 0.17, 0.11], [0.45, 0.205, 0.145], [0.22, 0.185, 0.14], [0.05, 0.175, 0.135]] : [[0.6, 0.12, 0.09], [0.45, 0.205, 0.145], [0.05, 0.175, 0.135]], N(10, 6)), ARM],
+      [loft([[0.2, 0.196, 0.15], [0.14, 0.198, 0.152]], N(10, 6), 0, 360, false), RED], [loft([[0.08, 0.185, 0.145], [-0.14, 0.23, 0.185], [-0.32, 0.26, 0.21]].slice(0, 3), N(10, 6), 0, 360, false), CLAY2],
+      [loft([[0.06, 0.195, 0.155], [-0.13, 0.236, 0.19]], 6, -50, 50, false), ARM2, 0], [loft([[0.67, 0.075, 0.075], [0.58, 0.1, 0.095]], N(8, 5), 0, 360, false), RED],
+      [loft(q ? [[0.93, 0.03, 0.03], [0.9, 0.075, 0.085], [0.82, 0.088, 0.1], [0.72, 0.078, 0.088], [0.64, 0.045, 0.05], [0.6, 0.045, 0.05]] : [[0.92, 0.05, 0.05], [0.82, 0.09, 0.1], [0.64, 0.05, 0.055]], N(9, 6)), CLAY],
+      [at(cone(0.014, 0.05, 4), 0, 0.79, 0.105, 20), CLAY, 0], [loft([[0.945, 0.03, 0.03], [0.915, 0.088, 0.098, 0, -0.01], [0.85, 0.098, 0.108, 0, -0.014]], N(9, 6), 0, 360, false), '#3b2f2c'],
+      [at(new THREE.OctahedronGeometry(0.055, N(1, 0)), 0.02, 0.98, -0.03), '#3b2f2c'], [at(box(0.16, 0.02, 0.03), 0, 0.84, 0.088), '#3b2f2c', 0],
+      ...[0, 1, 2].map((i) => [loft([[0.5 - i * 0.11, 0.202 - i * 0.006, 0.146], [0.485 - i * 0.11, 0.207 - i * 0.006, 0.15]], 8, 0, 360, false), ARM2, 0]),
+    ])),
+    armL: paint(pick(arm(1))),
+    armR: paint(pick([...arm(-1), [at(cyl(0.014, 0.014, 2.1, N(5, 3)), 0, -0.52, 0.12, 90), WOOD], [at(cone(0.04, 0.26, 4), 0, -0.52, 1.28, 90, 0, 0, 1, 1, 0.4), BRONZE], [at(cone(0.05, 0.14, 5), 0, -0.52, 1.1, -90), RED, 0]])),
+    legL: paint(pick(leg())), legR: paint(pick(leg())),
   };
 }
+const extras = () => ({
+  eyes: merge([at(box(0.03, 0.013, 0.02), 0.034, 0.805, 0.09), at(box(0.03, 0.013, 0.02), -0.034, 0.805, 0.09)]),
+  crest: paint([[at(cone(0.05, 0.34, 6), 0, 1.12, -0.03, -18), '#c9302c'], [at(loft([[0.97, 0.06, 0.07], [0.88, 0.108, 0.118, 0, -0.01]], 10, 0, 360, false), 0, 0, 0), '#c99a45'], [at(loft([[0.62, 0.17, 0.05, 0, -0.13], [0.2, 0.26, 0.09, 0, -0.18], [-0.45, 0.36, 0.16, 0, -0.26]], 8, 90, 270, false), 0, 0, 0), '#6e1f3a'], [at(ball(0.1, 8, 6), 0.21, 0.56, 0, 0, 0, 0, 1.1, 0.8, 1), '#c99a45'], [at(ball(0.1, 8, 6), -0.21, 0.56, 0, 0, 0, 0, 1.1, 0.8, 1), '#c99a45']]),
+  shadow: merge([loft([[0.98, 0.05, 0.05], [0.85, 0.1, 0.1], [0.62, 0.08, 0.08], [0.55, 0.25, 0.14], [0.05, 0.19, 0.14], [-0.32, 0.25, 0.2]], 6), at(box(0.12, 0.6, 0.14), 0.1, -0.56, 0.06, -8), at(box(0.12, 0.6, 0.14), -0.1, -0.56, -0.06, 8), at(box(0.03, 0.03, 2.2), -0.26, 0.28, 0.5, -34)]),
+});
+export const colossus = () => { const g = geos(1); return merge([g.torso, at(g.armL, 0.235, 0.5, 0, -30, 0, 6), at(g.armR, -0.235, 0.5, 0, -88, 0, -4), at(g.legL, 0.095, -0.08, 0), at(g.legR, -0.095, -0.08, 0)].map((x) => { x.deleteAttribute('color'); return x; })); };
 
 export class Crowd {
   constructor(game, max = 420) {
-    this.game = game; this.max = max; this.count = 0; this.u = []; const g = geos();
+    this.game = game; this.max = max; this.count = 0; this.u = []; const gn = geos(1), gf = geos(0), g = extras();
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.12, side: 2 });
     this.cine = { value: 0 }; this.hero = { value: new THREE.Vector3(0, 0, -6) };
     // 擋在鏡頭與主角之間、或貼臉的雜兵以網點淡出，保持主角永遠看得見
     const FADE = 'float ht=vViewPosition.z/-heroV.z;float cor=1.-smoothstep(.55+cineV*1.1,1.15+cineV*1.3,length(-vViewPosition.xy-heroV.xy*ht));float fd=max(cor*smoothstep(.93,.8,ht),1.-smoothstep(1.4,2.8,vViewPosition.z));float dth=fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));if(fd*mix(.9,1.02,cineV)>dth)discard;';
     mat.onBeforeCompile = (s) => { s.uniforms.heroV = this.hero; s.uniforms.cineV = this.cine; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 heroV;uniform float cineV;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FADE).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat rf=pow(1.-saturate(dot(normalize(normal),normalize(vViewPosition))),3.);totalEmissiveRadiance+=vec3(.55,.32,.5)*rf*.5;\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance+=max(vColor.rgb-vec3(1.),0.)*.5;\n#endif'); };
     const eyeMat = new THREE.MeshBasicMaterial({ color: '#8ff6ff' }); eyeMat.onBeforeCompile = (s) => { s.uniforms.heroV = this.hero; s.uniforms.cineV = this.cine; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vViewPosition;').replace('#include <project_vertex>', '#include <project_vertex>\nvViewPosition=-mvPosition.xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vViewPosition;uniform vec3 heroV;uniform float cineV;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FADE); };
-    const mk = (geo, m = mat, n = max, col = true) => { const x = new THREE.InstancedMesh(geo, m, n); x.instanceMatrix.setUsage(THREE.DynamicDrawUsage); x.frustumCulled = false; x.castShadow = x.receiveShadow = col; if (col) x.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); game.scene.add(x); return x; };
-    this.m = { torso: mk(g.torso), armL: mk(g.armL), armR: mk(g.armR), legL: mk(g.leg), legR: mk(g.leg.clone()), eyes: mk(g.eyes, eyeMat, max, false), crest: mk(g.crest, mat, 8) };
+    const mk = (geo, m = mat, n = max, col = true) => { const x = new THREE.InstancedMesh(geo, m, n); x.instanceMatrix.setUsage(THREE.DynamicDrawUsage); x.frustumCulled = false; x.castShadow = false; x.receiveShadow = col; if (col) x.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); game.scene.add(x); return x; };
+    // 近景／遠景兩級；陰影用一個簡化替身投射，不畫進主畫面
+    this.lod = [gn, gf].map((q) => Object.fromEntries(['torso', 'armL', 'armR', 'legL', 'legR'].map((k) => [k, mk(q[k])])));
+    this.eyes = mk(g.eyes, eyeMat, max, false); this.crest = mk(g.crest, mat, 8);
+    this.shadow = mk(g.shadow, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), max, false); this.shadow.castShadow = true;
+    this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.sph = new THREE.Sphere(new THREE.Vector3(), 1.5); this.far = 13;
     this.blob = mk(new THREE.CircleGeometry(0.42, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0a0414, transparent: true, opacity: 0.35, depthWrite: false }), max, false);
-    this.blob.renderOrder = -1;
+    this.blob.renderOrder = -1; this.meshes = [...this.lod.flatMap((l) => Object.values(l)), this.eyes, this.crest, this.shadow, this.blob];
     this.R = new Float32Array(9); this.grid = new Map(); this.shapeN = 0;
   }
   setCount(n) {
@@ -127,31 +136,37 @@ export class Crowd {
     this.write();
   }
 
+  setVisible(v) { for (const m of this.meshes) m.visible = v; }
   write() {
-    const M = this.m, R = this.R; let nc = 0; const n = this.u.length, S = Math.sin, C = Math.cos;
-    const bl = this.blob.instanceMatrix.array;
+    const R = this.R, n = this.u.length, S = Math.sin, C = Math.cos, bl = this.blob.instanceMatrix.array, cam = this.game.camera, f = this.game.fighter, cp = cam.position;
+    this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const cnt = [0, 0]; let nc = 0, ns = 0, nb = 0, ne = 0;
     for (let i = 0; i < n; i++) {
-      const e = this.u[i], s = e.st === ST.DEAD ? 0 : e.s, cy = C(e.yaw), sy = S(e.yaw), ct = C(e.tilt), st = S(e.tilt);
-      // R = Ry(yaw)*Rx(tilt)
+      const e = this.u[i]; if (e.st === ST.DEAD) continue; const s = e.s, dx = e.x - f.pos.x, dz = e.z - f.pos.z, sh = dx * dx + dz * dz < 380;
+      this.sph.center.set(e.x, e.y + 1, e.z); const vis = this.fr.intersectsSphere(this.sph); if (!vis && !sh) continue;
+      const cy = C(e.yaw), sy = S(e.yaw), ct = C(e.tilt), st = S(e.tilt); // R = Ry(yaw)*Rx(tilt)
       R[0] = cy; R[1] = 0; R[2] = -sy; R[3] = sy * st; R[4] = ct; R[5] = cy * st; R[6] = sy * ct; R[7] = -st; R[8] = cy * ct;
-      const lie = Math.min(1, Math.abs(st)), py = 0.86 + (0.2 - 0.86) * lie * (ct > 0 ? 1 : 0.4), wx = e.x, wy = e.y + py * e.s, wz = e.z, bob = e.st === ST.WALK ? Math.abs(S(e.ph)) * 0.03 * Math.min(1, e.sp) : 0;
-      let la, ra, ll, lr, al = 0.12;
-      const w = Math.min(1, e.sp / 2), sw = S(e.ph);
+      const lie = Math.min(1, Math.abs(st)), wx = e.x, wy = e.y + (0.86 + (0.2 - 0.86) * lie * (ct > 0 ? 1 : 0.4)) * e.s, wz = e.z;
+      if (sh && e.st !== ST.SPAWN) put(this.shadow, ns++, R, s, wx, wy, wz, 0, 0.06, 0, 0);
+      if (!vis) continue;
+      const o = nb++ * 16, bs = s * Math.max(0.3, 1 - e.y * 0.16) * (e.st === ST.SPAWN ? 0.6 : 1); bl[o] = bs; bl[o + 5] = 1; bl[o + 10] = bs; bl[o + 12] = e.x; bl[o + 13] = 0.025; bl[o + 14] = e.z; bl[o + 15] = 1;
+      const w = Math.min(1, e.sp / 2), sw = S(e.ph), bob = e.st === ST.WALK ? Math.abs(sw) * 0.03 * Math.min(1, e.sp) : 0; let la, ra, ll, lr, al = 0.12;
       if (e.st === ST.AIR) { const k = e.t * 9; la = -1.9 + S(k) * 0.5; ra = -1.5 + C(k) * 0.4; ll = 0.5 + S(k * 0.8) * 0.4; lr = -0.3 + C(k * 0.9) * 0.4; al = 0.7; }
       else if (e.st === ST.DOWN) { la = -0.5; ra = -0.2; ll = 0.1; lr = -0.15; al = 0.7; }
       else if (e.st === ST.FLINCH) { la = -0.9; ra = -0.7; ll = 0.35; lr = -0.25; al = 0.5; }
       else if (e.st === ST.STUN) { la = 0.35; ra = 0.1; ll = -0.12; lr = 0.12; }
       else { la = -0.75 * (1 - w * 0.6) + sw * 0.5 * w; ra = -0.62 + S(e.ph * 0.5 + e.i) * 0.05 - sw * 0.12 * w; ll = -sw * 0.65 * w - 0.12 * (1 - w); lr = sw * 0.65 * w + 0.14 * (1 - w); }
-      put(M.torso, i, R, s, wx, wy, wz, 0, 0.06 + bob, 0, 0); put(M.eyes, i, R, s, wx, wy, wz, 0, 0.06 + bob, 0, 0);
-      put(M.armL, i, R, s, wx, wy, wz, 0.235, 0.56 + bob, 0, la, al); put(M.armR, i, R, s, wx, wy, wz, -0.235, 0.56 + bob, 0, ra, -al * 0.6);
-      put(M.legL, i, R, s, wx, wy, wz, 0.095, -0.02, 0, ll); put(M.legR, i, R, s, wx, wy, wz, -0.095, -0.02, 0, lr);
-      if (e.officer) { put(M.crest, nc, R, s, wx, wy, wz, 0, 0.06 + bob, 0, 0); col(M.crest, nc, 1 + e.flash * 2.5, 1 + e.flash * 2.5, 1 + e.flash * 2.5); nc++; }
-      const fl = e.flash * 2.2, h = e.hue, sr = e.officer ? 0.85 : 1; for (const k of ['torso', 'armL', 'armR', 'legL', 'legR']) col(M[k], i, h * sr + fl, h * (e.officer ? 0.72 : 1) + fl * 0.85, h * (e.officer ? 0.95 : 0.98) + fl * 0.6);
-      const bs = s * Math.max(0.3, 1 - e.y * 0.16) * (e.st === ST.SPAWN ? 0.6 : 1), o = i * 16; bl[o] = bs; bl[o + 5] = 1; bl[o + 10] = bs; bl[o + 12] = e.x; bl[o + 13] = 0.025; bl[o + 14] = e.z; bl[o + 15] = 1;
+      const D = Math.hypot(e.x - cp.x, e.z - cp.z), L = D < this.far || e.officer ? 0 : 1, M = this.lod[L], j = cnt[L]++;
+      put(M.torso, j, R, s, wx, wy, wz, 0, 0.06 + bob, 0, 0); if (D < 24) put(this.eyes, ne++, R, s, wx, wy, wz, 0, 0.06 + bob, 0, 0);
+      put(M.armL, j, R, s, wx, wy, wz, 0.235, 0.56 + bob, 0, la, al); put(M.armR, j, R, s, wx, wy, wz, -0.235, 0.56 + bob, 0, ra, -al * 0.6);
+      put(M.legL, j, R, s, wx, wy, wz, 0.095, -0.02, 0, ll); put(M.legR, j, R, s, wx, wy, wz, -0.095, -0.02, 0, lr);
+      const fl = e.flash * 2.2, h = e.hue, sr = e.officer ? 0.85 : 1, r = h * sr + fl, gg = h * (e.officer ? 0.72 : 1) + fl * 0.85, bb = h * (e.officer ? 0.95 : 0.98) + fl * 0.6;
+      if (e.officer && nc < 8) { put(this.crest, nc, R, s, wx, wy, wz, 0, 0.06 + bob, 0, 0); col(this.crest, nc++, 1 + fl, 1 + fl, 1 + fl); }
+      col(M.torso, j, r, gg, bb); col(M.armL, j, r, gg, bb); col(M.armR, j, r, gg, bb); col(M.legL, j, r, gg, bb); col(M.legR, j, r, gg, bb);
     }
-    for (const k in M) { M[k].count = k === 'crest' ? nc : n; M[k].instanceMatrix.needsUpdate = true; if (M[k].instanceColor) M[k].instanceColor.needsUpdate = true; }
-    this.cine.value = this.game.cam?.cine || 0; this.hero.value.set(this.game.fighter.pos.x, this.game.fighter.y + 1.1, this.game.fighter.pos.z).applyMatrix4(this.game.camera.matrixWorldInverse);
-    this.blob.count = n; this.blob.instanceMatrix.needsUpdate = true;
+    const done = (m, c) => { m.count = c; for (const a of [m.instanceMatrix, m.instanceColor]) if (a) { a.clearUpdateRanges(); if (c) { a.addUpdateRange(0, c * a.itemSize); a.needsUpdate = true; } } };
+    for (let l = 0; l < 2; l++) for (const k in this.lod[l]) done(this.lod[l][k], cnt[l]);
+    done(this.eyes, ne); done(this.crest, nc); done(this.shadow, ns); done(this.blob, nb);
+    this.cine.value = this.game.cam?.cine || 0; this.hero.value.set(f.pos.x, f.y + 1.1, f.pos.z).applyMatrix4(cam.matrixWorldInverse);
   }
 }
 function col(m, i, r, g, b) { const a = m.instanceColor.array; i *= 3; a[i] = r; a[i + 1] = g; a[i + 2] = b; }

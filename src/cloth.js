@@ -4,7 +4,7 @@ const v = new THREE.Vector3();
 export class Cloth {
   // o: { cols, rows, len, width(r)->寬度倍率, pins:[[x,y,z]..左→右 bone 局部座標], bone, mat, stiff, wind, grav }
   constructor(scene, o) {
-    Object.assign(this, { drag: 0.965, grav: 13, wind: 1, back: 0, pad: 0 }, o);
+    Object.assign(this, { drag: 0.965, grav: 13, wind: 1, back: 0, pad: 0, behind: null }, o);
     const { cols: C, rows: R } = this, n = C * R;
     this.p = new Float32Array(n * 3); this.q = new Float32Array(n * 3);
     const uv = new Float32Array(n * 2), idx = [];
@@ -45,7 +45,9 @@ export class Cloth {
   }
   step(h, balls) {
     const { cols: C, rows: R, p, q, seg } = this, n = C * R; this.t += h; this.pin();
-    const wx = Math.sin(this.t * 1.3) * 1.6 * this.wind, wz = -(1.2 + Math.sin(this.t * 2.1)) * 1.4 * this.wind;
+    let wx = Math.sin(this.t * 1.3) * 1.6 * this.wind, wz = -(1.2 + Math.sin(this.t * 2.1)) * 1.4 * this.wind;
+    const e = this.bone.matrixWorld.elements, fl2 = Math.hypot(e[8], e[10]) || 1, fx = e[8] / fl2, fz = e[10] / fl2, side = this.behind !== null;
+    if (side) { const w = (1.2 + Math.sin(this.t * 2.1)) * 1.4 * this.wind; wx = -fx * w + fz * wx * 0.5; wz = -fz * w - fx * wx * 0.5; } // 背後的布：風永遠往身後吹
     for (let i = C; i < n; i++) {
       const k = i * 3, r = (i / C) | 0, fl = Math.sin(this.t * 7 + r * 1.1 + (i % C)) * 1.5 * this.wind;
       for (let a = 0; a < 3; a++) {
@@ -65,6 +67,7 @@ export class Cloth {
           const x = p[k] - b.x, y = p[k + 1] - b.y, z = p[k + 2] - b.z, d = x * x + y * y + z * z;
           const R0 = b.r + this.pad; if (d < R0 * R0 && d > 1e-6) { const s = R0 / Math.sqrt(d); p[k] = b.x + x * s; p[k + 1] = b.y + y * s; p[k + 2] = b.z + z * s; }
         }
+        if (side) { const lim = this.behind + ((i / C) | 0) / R * 0.12, d = (p[k] - e[12]) * fx + (p[k + 2] - e[14]) * fz - lim; if (d > 0) { p[k] -= fx * d; p[k + 2] -= fz * d; q[k] -= fx * d * 0.7; q[k + 2] -= fz * d * 0.7; } } // 不准翻到身前
         if (p[k + 1] < 0.03) { p[k + 1] = 0.03; q[k] += (p[k] - q[k]) * 0.5; q[k + 2] += (p[k + 2] - q[k + 2]) * 0.5; }
       }
     }

@@ -92,7 +92,7 @@ export const moves = {
     ],
     move: [[8, 25, 2.2]],
     hits: [{ f: [24, 30], shape: 'circle', r: 3.6, z: 1.8, dmg: 60, react: 'blow', kb: 9, up: 5.5, stop: 7 }],
-    fx: [{ f: 25, id: 'shockwave', opts: { size: 1.3, speed: 1.6 }, at: [0, 0, 2.0] }],
+    fx: [{ f: 25, id: 'shockwave', opts: { size: 1.3, speed: 1.6, density: 0.3 }, at: [0, 0, 2.0] }],
     cam: [[25, 0.42]],
   },
 
@@ -169,7 +169,7 @@ export const moves = {
     ],
     move: [[9, 36, 1.8]],
     hits: [{ f: [12, 20], shape: 'arc', r: 3.6, arc: 360, dmg: 24, react: 'flinch', kb: -1.5, stop: 2 }, { f: [26, 36], shape: 'arc', r: 4.6, arc: 360, dmg: 62, react: 'blow', kb: 13, up: 5, stop: 7 }],
-    fx: [{ f: 24, id: 'fierce-slash', opts: { comboMode: 'single', size: 1.25, colorPrimary: '#ffb42e', colorCyan: '#24c8ff', quality: 'medium' } }, { f: 27, id: 'shockwave', opts: { size: 1.5, speed: 1.7 } }],
+    fx: [{ f: 24, id: 'fierce-slash', opts: { comboMode: 'single', size: 1.25, colorPrimary: '#ffb42e', colorCyan: '#24c8ff', quality: 'medium' } }, { f: 27, id: 'shockwave', opts: { size: 1.5, speed: 1.7, density: 0.3 } }],
     cam: [[27, 0.4]],
   },
   C5: {
@@ -183,7 +183,7 @@ export const moves = {
       { t: 76, base: true, w: [28, 346] },
     ],
     hits: [{ f: [22, 28], shape: 'circle', r: 5.2, dmg: 46, react: 'launch', kb: 0.6, up: 12.5, stop: 9 }],
-    fx: [{ f: 22, id: 'energy-burst', opts: { size: 2, speed: 1.3, color: '#3a8cff' }, at: [0, 0, 0.5] }, { f: 22, id: 'shockwave', opts: { size: 2, speed: 1.4 }, at: [0, 0, 0.5] }, { f: 22, id: 'comic-ink-arcs', opts: {}, scale: 1.6, at: [0, 0.1, 0.5] }],
+    fx: [{ f: 22, id: 'energy-burst', life: 0.6, opts: { size: 1.7, detail: 0.6, density: 0.25, speed: 1.5, color: '#3a8cff' }, at: [0, 0, 0.5] }, { f: 22, id: 'shockwave', opts: { size: 2, speed: 1.4, density: 0.3 }, at: [0, 0, 0.5] }, { f: 22, id: 'comic-ink-arcs', opts: {}, scale: 1.6, at: [0, 0.1, 0.5] }],
     cam: [[22, 0.6]],
   },
   C6: {
@@ -207,7 +207,7 @@ export const moves = {
       { f: [64, 70], shape: 'box', len: 14, wid: 8, dmg: 80, react: 'blow', kb: 12, up: 8, stop: 9 },
     ],
     fx: [
-      { f: 31, id: 'shockwave', opts: { size: 1.5, speed: 1.6 }, at: [0, 0, 2] },
+      { f: 31, id: 'shockwave', opts: { size: 1.5, speed: 1.6, density: 0.3 }, at: [0, 0, 2] },
       { f: 26, id: 'thunder-strike', opts: { size: 1.3, speed: 1.7 }, at: [0, 0, 4.4] },
       { f: 35, id: 'thunder-strike', opts: { size: 1.3, speed: 1.7 }, at: [-1.6, 0, 7.2] }, { f: 37, id: 'thunder-strike', opts: { size: 1.3, speed: 1.7 }, at: [1.6, 0, 7.2] },
       { f: 44, id: 'thunder-strike', opts: { size: 1.3, speed: 1.7 }, at: [-2.4, 0, 10.2] }, { f: 46, id: 'thunder-strike', opts: { size: 1.3, speed: 1.7 }, at: [2.4, 0, 10.2] },
@@ -252,7 +252,7 @@ export const moves = {
       { t: 54, base: true },
     ],
     hits: [{ f: [16, 21], shape: 'circle', r: 4.4, z: 0.8, dmg: 48, react: 'blow', kb: 7, up: 7, stop: 7 }],
-    fx: [{ f: 16, id: 'shockwave', opts: { size: 1.8, speed: 1.6 }, at: [0, 0, 1] }, { f: 16, id: 'energy-burst', opts: { size: 1.3, speed: 1.6, color: '#3a8cff' }, at: [0, 0, 1.4] }],
+    fx: [{ f: 16, id: 'shockwave', opts: { size: 1.8, speed: 1.6, density: 0.3 }, at: [0, 0, 1] }, { f: 16, id: 'energy-burst', life: 0.5, opts: { size: 1.2, detail: 0.6, density: 0.25, speed: 1.8, color: '#3a8cff' }, at: [0, 0, 1.4] }],
     cam: [[16, 0.55]],
   },
 
@@ -265,7 +265,7 @@ export const moves = {
       { t: 22, hip: [0, 0, 0], hr: [-6, -24, 0], sp: [-14, -12, 0], hd: [-6, 36, 0], g: [-0.42, 1.72, 0.06], w: [-50, 74], lp: [0.52, 1.02, -0.12], fl: [0.24, 0, 0.18, 14, 0] },
       { t: 46, g: [-0.42, 1.74, 0.05], w: [-54, 80], lp: [0.56, 1.0, -0.16] },
     ],
-    fx: [{ f: 22, id: 'energy-burst', opts: { size: 1.7, speed: 1.2, color: '#ffb030' } }, { f: 20, id: 'shockwave', opts: { size: 1.6, speed: 1.5, color: '#e8c0ff' } }],
+    fx: [{ f: 22, id: 'energy-burst', life: 0.5, opts: { size: 1.2, detail: 0.6, density: 0.25, speed: 1.8, color: '#ffb030' } }, { f: 20, id: 'shockwave', opts: { size: 1.3, speed: 1.8, density: 0.25, color: '#e8c0ff' } }],
     impact: 21, cam: [[21, 0.5]],
   },
   ML: {
@@ -282,7 +282,7 @@ export const moves = {
       { t: 84, hip: [0, -0.2, 0], hr: [8, -36, 0], sp: [10, -36, 0], hd: [-8, 62, 0], g: [-0.42, 1.2, -0.06], w: [-112, 14], fl: [0.22, 0, 0.42, 8, 0], fr: [-0.24, 0, -0.34, -44, 20] },
     ],
     hits: [{ f: [3, 66], every: 9, shape: 'arc', r: 4.4, arc: 300, dmg: 17, react: 'juggle', kb: 1.2, up: 4.5, stop: 1 }, { f: [70, 76], shape: 'circle', r: 5, z: 1.6, dmg: 40, react: 'launch', kb: 1.5, up: 8.5, stop: 4 }],
-    fx: [{ f: 3, id: 'fierce-slash', opts: { comboMode: 'single', size: 1.3, speed: 1.25, colorPrimary: '#ffb42e', colorCyan: '#24c8ff', quality: 'medium' }, follow: true }, { f: 24, id: 'grand-flying-slash', opts: { ...AZ, travelDistance: 0, slashRadius: 4.2, arcAngleDeg: 220, slashHeight: 1.2, quality: 'medium' }, follow: true }, { f: 70, id: 'energy-burst', opts: { size: 1.8, speed: 1.6, color: '#ffb030' }, at: [0, 0, 1.6] }, { f: 71, id: 'shockwave', opts: { size: 1.8, speed: 1.7 }, at: [0, 0, 1.6] }],
+    fx: [{ f: 3, id: 'fierce-slash', opts: { comboMode: 'single', size: 1.3, speed: 1.25, colorPrimary: '#ffb42e', colorCyan: '#24c8ff', quality: 'medium' }, follow: true }, { f: 24, id: 'grand-flying-slash', opts: { ...AZ, travelDistance: 0, slashRadius: 4.2, arcAngleDeg: 220, slashHeight: 1.2, quality: 'medium' }, follow: true }, { f: 70, id: 'energy-burst', life: 0.5, opts: { size: 1.2, detail: 0.6, density: 0.25, speed: 1.8, color: '#ffb030' }, at: [0, 0, 1.6] }, { f: 71, id: 'shockwave', opts: { size: 1.8, speed: 1.7, density: 0.3 }, at: [0, 0, 1.6] }],
     cam: [[38, 0.15], [72, 0.4]],
   },
   MF: {
@@ -298,7 +298,7 @@ export const moves = {
       { t: 124, base: true, w: [28, 346] },
     ],
     hits: [{ f: [6, 26], every: 7, shape: 'arc', r: 4.5, arc: 360, dmg: 15, react: 'juggle', kb: -2, up: 4.5, stop: 1 }, { f: [41, 50], shape: 'circle', r: 9.5, dmg: 180, react: 'blow', kb: 14, up: 11, stop: 14 }],
-    fx: [{ f: 40, id: 'dark-pillar-burst', opts: { size: 0.62, pillarWidth: 1.3, circleDiameter: 1.6 }, skip: 1.2, life: 1.15 }, { f: 41, id: 'shockwave', opts: { size: 2, speed: 1.1 } }, { f: 41, id: 'energy-burst', opts: { size: 2, speed: 1, color: '#7a5cff' } }],
+    fx: [{ f: 40, id: 'dark-pillar-burst', opts: { size: 0.62, pillarWidth: 1.3, circleDiameter: 1.6 }, skip: 1.2, life: 1.15 }, { f: 41, id: 'shockwave', opts: { size: 2, speed: 1.1, density: 0.3 } }, { f: 41, id: 'energy-burst', life: 0.7, opts: { size: 1.7, detail: 0.6, density: 0.25, speed: 1.5, color: '#7a5cff' } }],
     impact: 41, cam: [[41, 1.0]],
   },
 };

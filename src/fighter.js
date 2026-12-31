@@ -9,7 +9,7 @@ export const ARENA = 58;
 
 export class Fighter {
   constructor(char, game) {
-    this.char = char; this.game = game; const sk = (this.sk = new Skeleton(char.skeleton, char.stance.base)); this.stance = { ...defaultStance, ...char.stance }; this.rig = new Rig(sk); this.model = char.buildModel(this.rig, game.scene); game.scene.add(this.rig.root);
+    this.char = char; this.game = game; const sk = (this.sk = new Skeleton(char.skeleton, char.stance.base)); this.stance = { ...defaultStance, ...char.stance }; this.rig = new Rig(sk); this.model = char.buildModel(this.rig, game.scene, game.detail); game.scene.add(this.rig.root);
     this.pos = this.rig.root.position; this.yaw = 0; this.vel = new THREE.Vector3(); this.y = 0; this.vy = 0; this.grounded = true;
     this.pose = sk.basePose(); this.snap = sk.basePose(); this.raw = sk.basePose(); this.idleT = 0; this.bt = 1; this.bd = 0.1;
     this.state = 'idle'; this.move = null; this.t = 0; this.runT = 0; this.phase = 0; this.n = 0; this.idleT = 0;

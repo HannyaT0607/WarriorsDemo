@@ -2,6 +2,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+// 模型細節倍率：1＝鑑賞級、0.5＝遊戲用。所有曲面分段都乘上它
+let _pl, DET = 1; export const setDetail = (d) => { DET = d; _pl = null; };
+const dq = (n, lo) => Math.max(lo, Math.round(n * DET));
+
 // rings: [[y, rx, rz, dx=0, dz=0], ...] 由上往下；a0/a1 控制只做一段弧（甲片）
 export function loft(rings, seg = 14, a0 = 0, a1 = 360, cap = true) {
   const P = [], U = [], I = [], full = a1 - a0 >= 360, n = rings.length;
@@ -24,10 +28,10 @@ export function loft(rings, seg = 14, a0 = 0, a1 = 360, cap = true) {
   return g;
 }
 export const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
-export const ball = (r, a = 12, b = 9) => new THREE.SphereGeometry(r, a, b);
+export const ball = (r, a = 12, b = 9) => new THREE.SphereGeometry(r, dq(a, 6), dq(b, 4));
 export const cone = (r, h, s = 8) => new THREE.ConeGeometry(r, h, s);
 export const cyl = (a, b, h, s = 12) => new THREE.CylinderGeometry(a, b, h, s);
-export const ring = (R, r, s = 24, arc = Math.PI * 2) => new THREE.TorusGeometry(R, r, 6, s, arc);
+export const ring = (R, r, s = 24, arc = Math.PI * 2) => new THREE.TorusGeometry(R, r, DET < 0.8 ? 4 : 6, dq(s, 8), arc);
 export function at(g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
   const d = Math.PI / 180;
   return g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx * d, ry * d, rz * d)), new THREE.Vector3(sx, sy, sz)));
@@ -76,7 +80,7 @@ export function surf(rings, a, y, off = 0) {
 }
 // 漸細管線：金飾、眉睫、髮束、獸角共用。flat<1 壓扁，up 決定壓扁方向（指向表面外側）
 export function wire(pts, r0, r1 = r0, o = {}) {
-  const { seg = pts.length * 3, sides = 6, flat = 1, out, ease = (t) => lerp(r0, r1, t), closed = false } = o, c = new THREE.CatmullRomCurve3(pts.map((p) => (p.isVector3 ? p : new THREE.Vector3(...p))), closed), P = [], U = [], I = [], T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), q = new THREE.Vector3();
+  let { seg = pts.length * 3, sides = 6 } = o; seg = dq(seg, Math.min(seg, 4)); sides = dq(sides, 4); const { flat = 1, out, ease = (t) => lerp(r0, r1, t), closed = false } = o, c = new THREE.CatmullRomCurve3(pts.map((p) => (p.isVector3 ? p : new THREE.Vector3(...p))), closed), P = [], U = [], I = [], T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), q = new THREE.Vector3();
   for (let i = 0; i <= seg; i++) {
     const t = i / seg; c.getPoint(t, q); c.getTangent(t, T); out ? N.copy(typeof out === 'function' ? out(q, t) : out) : N.set(q.x, 0, q.z); if (N.lengthSq() < 1e-8) N.set(0, 0, 1); N.addScaledVector(T, -N.dot(T)).normalize(); B.crossVectors(T, N); const r = ease(t);
     for (let k = 0; k <= sides; k++) { const a = (k / sides) * Math.PI * 2, x = Math.cos(a) * r, y = Math.sin(a) * r * flat; P.push(q.x + B.x * x + N.x * y, q.y + B.y * x + N.y * y, q.z + B.z * x + N.z * y); U.push(k / sides, t); if (i < seg && k < sides) { const e = i * (sides + 1) + k; I.push(e, e + 1, e + sides + 1, e + 1, e + sides + 2, e + sides + 1); } }
@@ -90,15 +94,15 @@ export function scroll(rings, a, y, R, o = {}) {
   for (let i = 0; i <= n; i++) { const t = i / n, th = phi + dir * t * turns * Math.PI * 2, q = R * (1 - t * 0.86), x = Math.cos(th) * q, z = Math.sin(th) * q; pts.push(surf(rings, a + x * per(y + z), y + z, off)); }
   return wire(pts, r * 0.7, r * 1.25, { flat: 0.75, seg: pts.length * 2, sides: 5 });
 }
-export const edge = (rings, y, r, a0 = 0, a1 = 360, off = 0, flat = 1) => { const n = 28, p = []; for (let i = 0; i <= n; i++) p.push(surf(rings, a0 + ((a1 - a0) * i) / n, y, off)); return wire(p, r, r, { flat, seg: 48, sides: 6, out: new THREE.Vector3(0, 1, 0) }); };
+export const edge = (rings, y, r, a0 = 0, a1 = 360, off = 0, flat = 1) => { const n = dq(28, 12), p = []; for (let i = 0; i <= n; i++) p.push(surf(rings, a0 + ((a1 - a0) * i) / n, y, off)); return wire(p, r, r, { flat, seg: 48, sides: 6, out: new THREE.Vector3(0, 1, 0) }); };
 // 取 rings 的一段，向外加厚成甲片（內外兩層＋上下緣）
 export function shell(rings, y0, y1, off, th, a0 = 0, a1 = 360, seg = 22, flare = 0) {
-  const row = [], n = 7; for (let i = 0; i <= n; i++) row.push(lerp(y0, y1, i / n)); const loop = [...row.map((y, i) => [y, off + th + flare * (i / n) ** 2]), ...[...row].reverse().map((y, i) => [y, off + flare * ((n - i) / n) ** 2])]; loop.push(loop[0]);
+  seg = dq(seg, 10); const row = [], n = dq(7, 3); for (let i = 0; i <= n; i++) row.push(lerp(y0, y1, i / n)); const loop = [...row.map((y, i) => [y, off + th + flare * (i / n) ** 2]), ...[...row].reverse().map((y, i) => [y, off + flare * ((n - i) / n) ** 2])]; loop.push(loop[0]);
   const P = [], U = [], I = []; loop.forEach(([y, o], i) => { for (let s = 0; s <= seg; s++) { const p = surf(rings, a0 + ((a1 - a0) * s) / seg, y, o); P.push(p.x, p.y, p.z); U.push(s / seg, 1 - i / (loop.length - 1)); if (i < loop.length - 1 && s < seg) { const a = i * (seg + 1) + s; I.push(a, a + seg + 1, a + 1, a + 1, a + seg + 1, a + seg + 2); } } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 // 逐片札甲：回傳 { plate, cord, stud }，每片都是有倒角的實體甲葉
-let _pl; const plateGeo = () => _pl || (_pl = (() => { const s = new THREE.Shape(); s.moveTo(-0.42, 0.5); s.lineTo(0.42, 0.5); s.lineTo(0.42, -0.3); s.quadraticCurveTo(0.4, -0.5, 0, -0.56); s.quadraticCurveTo(-0.4, -0.5, -0.42, -0.3); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.07, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, -0.03); })());
+const plateGeo = () => _pl || (_pl = (() => { const s = new THREE.Shape(); s.moveTo(-0.42, 0.5); s.lineTo(0.42, 0.5); s.lineTo(0.42, -0.3); s.quadraticCurveTo(0.4, -0.5, 0, -0.56); s.quadraticCurveTo(-0.4, -0.5, -0.42, -0.3); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.07, bevelSegments: DET < 0.8 ? 1 : 2, curveSegments: DET < 0.8 ? 1 : 4 }).translate(0, 0, -0.03); })());
 export function lames(rings, y0, y1, rows, w, a0, a1, off = 0.004, tilt = 7) {
   const out = { plate: [], cord: [], stud: [] }, h = (y0 - y1) / rows, m = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
   for (let r = 0; r < rows; r++) {
@@ -108,7 +112,7 @@ export function lames(rings, y0, y1, rows, w, a0, a1, off = 0.004, tilt = 7) {
       X.subVectors(q, l).normalize(); Y.subVectors(u, d).normalize(); Z.crossVectors(X, Y).normalize(); Y.applyAxisAngle(X, (tilt * Math.PI) / 180); Z.crossVectors(X, Y);
       m.makeBasis(X.clone().multiplyScalar(W * 1.02), Y.clone().multiplyScalar(h * 1.22), Z.clone().multiplyScalar(0.045)); m.setPosition(p); out.plate.push(plateGeo().clone().applyMatrix4(m));
       const c = p.clone().addScaledVector(Y, h * 0.2).addScaledVector(Z, 0.0062); m.makeBasis(X, Y, Z).setPosition(c); out.cord.push(new THREE.BoxGeometry(W * 0.2, h * 0.36, 0.003).applyMatrix4(m));
-      m.setPosition(p.clone().addScaledVector(Y, -h * 0.26).addScaledVector(Z, 0.0055)); out.stud.push(new THREE.SphereGeometry(W * 0.085, 6, 4).applyMatrix4(m));
+      m.setPosition(p.clone().addScaledVector(Y, -h * 0.26).addScaledVector(Z, 0.0055)); out.stud.push((DET < 0.8 ? new THREE.OctahedronGeometry(W * 0.09) : new THREE.SphereGeometry(W * 0.085, 6, 4)).applyMatrix4(m));
     }
   }
   return out;
@@ -136,6 +140,7 @@ export class Skin {
 }
 // 有刃面的刀身：back/edge(t) 為前後緣 x，y0→y1；中脊厚、刃口薄
 export function blade(y0, y1, back, edgeF, th = 0.012, n = 28) {
+  n = dq(n, 12);
   const P = [], I = [], U = []; for (let i = 0; i <= n; i++) { const t = i / n, y = lerp(y0, y1, t), b = back(t), e = edgeF(t), m = b + (e - b) * 0.42, k = th * (1 - t * t * 0.75), c = [[b, 0], [b + (m - b) * 0.25, k * 0.85], [m, k], [e, 0], [m, -k], [b + (m - b) * 0.25, -k * 0.85], [b, 0]]; for (let j = 0; j < 6; j++) for (const q of [c[j], c[j + 1]]) { P.push(q[1], y, q[0]); U.push(q[0] * 6, t * 4); } if (i < n) for (let j = 0; j < 6; j++) { const a = i * 12 + j * 2; I.push(a, a + 12, a + 1, a + 1, a + 12, a + 13); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
 }

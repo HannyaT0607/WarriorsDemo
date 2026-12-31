@@ -27,8 +27,9 @@ export function faceZ(x, y) { const [rx, zf] = sec(y); const c = mid(y, zf, sec(
 export const onFace = (x, y, o = 0) => new THREE.Vector3(x, y, faceZ(x, y) + o);
 export function scalp(a, y, off = 0) { const [rx, zf, zb] = sec(y), r = (a * Math.PI) / 180, s = Math.sin(r), c = Math.cos(r), m = mid(y, zf, zb), zr = c > 0 ? zf - m : m - zb, p = new THREE.Vector3(s * rx, y, m + Math.sign(c) * Math.pow(Math.abs(c), 0.8) * zr), n = new THREE.Vector3(s / rx, 0, c / zr).normalize(); n.y = smoothstep(0.17, 0.262, y) * 1.6; n.normalize(); return p.addScaledVector(n, off); }
 
+const opts = { detail: 1 }; export const setHeadDetail = (d) => { opts.detail = Math.max(0.5, d); };
 function skull() {
-  const rows = 150, cols = 128, P = [], U = [], I = [];
+  const D = opts.detail, rows = Math.round(150 * D), cols = Math.round(128 * D), P = [], U = [], I = [];
   for (let i = 0; i <= rows; i++) { const y = 0.267 - 0.27 * (i / rows); for (let j = 0; j <= cols; j++) { const t = (j / cols) * 2 - 1, a = 180 * (0.42 * t + 0.58 * t * t * t), q = scalp(a, y); if (Math.abs(a) < 88) q.z = faceZ(Math.max(-0.0999, Math.min(0.0999, q.x)), y) * 1; P.push(q.x, q.y, q.z); U.push(0.5 + q.x / 0.2, (y + 0.01) / 0.29); if (i < rows && j < cols) { const e = i * (cols + 1) + j; I.push(e, e + cols + 1, e + 1, e + 1, e + cols + 1, e + cols + 2); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return weldNormals(g);
 }

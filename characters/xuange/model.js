@@ -1,8 +1,8 @@
 // 玄戈的外觀（畫風基準）。骨頭局部座標：四肢沿 -Y 延伸、軀幹 +Z 為正面、+X 為角色左手邊。
 import * as THREE from 'three';
-import { loft, box, ball, cone, cyl, ring, at, merge, Parts, Skin, canvasTex, rim, deform, weldNormals, surf, wire, scroll, edge, shell, lames, beast, beastEyes, blade, smoothstep } from '../../src/modelkit.js';
+import { loft, box, ball, cone, cyl, ring, at, merge, Parts, Skin, canvasTex, setDetail, rim, deform, weldNormals, surf, wire, scroll, edge, shell, lames, beast, beastEyes, blade, smoothstep } from '../../src/modelkit.js';
 import { Cloth } from '../../src/cloth.js';
-import { buildHead, fitY } from './head.js';
+import { buildHead, fitY, setHeadDetail } from './head.js';
 
 const N = (x) => { const s = Math.sin(x * 127.1) * 43758.5453; return s - Math.floor(s); };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -37,7 +37,8 @@ function hand(s) {
   g.push(wire([[s * 0.03, 0.03, 0.03], [s * 0.02, 0.034, 0.045], [s * -0.006, 0.031, 0.043], [s * -0.027, 0.014, 0.034]], 0.0135, 0.0095, { sides: 8, out: (p) => V(p.x, p.y, 0) })); return merge(g);
 }
 
-export function buildModel(rig, scene) {
+export function buildModel(rig, scene, detail = 1) {
+  setDetail(detail); setHeadDetail(detail * 1.25);
   const M = materials(); for (const n of ['gold', 'glow', 'lash', 'leather']) M[n].userData.fine = true; // 細小金飾不投影，省一半三角形
   const parts = new Parts(), b = rig.b, k = rig.sk;
   // ── 體型校正：各部位的粗細倍率 [左右, 前後]，要壯要瘦只改這張表
@@ -47,15 +48,15 @@ export function buildModel(rig, scene) {
 
   // ═════════ 蒙皮：衣袖、褲、內襯（關節平滑變形）
   const fold = (amp, f1, f2) => (v) => { const r = Math.hypot(v.x, v.z), a = Math.atan2(v.x, v.z), d = 1 + (Math.sin(v.y * f1 + a * 2) * 0.5 + Math.sin(v.y * f2 - a * 3 + 1.7) * 0.5) * amp / Math.max(r, 0.03); v.x *= d; v.z *= d; };
-  const dense = (rings, n) => { const o = []; for (let i = 0; i <= n; i++) { const y = rings[0][0] + (rings.at(-1)[0] - rings[0][0]) * (i / n), a = surf(rings, 90, y), c = surf(rings, 0, y); let j = 0; while (j < rings.length - 2 && y < rings[j + 1][0]) j++; const t = (y - rings[j][0]) / (rings[j + 1][0] - rings[j][0]), dx = (rings[j][3] || 0) * (1 - t) + (rings[j + 1][3] || 0) * t, dz = (rings[j][4] || 0) * (1 - t) + (rings[j + 1][4] || 0) * t; o.push([y, a.x - dx, c.z - dz, dx, dz]); } return o; };
+  const dense = (rings, n) => { n = Math.max(8, Math.round(n * detail)); const o = []; for (let i = 0; i <= n; i++) { const y = rings[0][0] + (rings.at(-1)[0] - rings[0][0]) * (i / n), a = surf(rings, 90, y), c = surf(rings, 0, y); let j = 0; while (j < rings.length - 2 && y < rings[j + 1][0]) j++; const t = (y - rings[j][0]) / (rings[j + 1][0] - rings[j][0]), dx = (rings[j][3] || 0) * (1 - t) + (rings[j + 1][3] || 0) * t, dz = (rings[j][4] || 0) * (1 - t) + (rings[j + 1][4] || 0) * t; o.push([y, a.x - dx, c.z - dz, dx, dz]); } return o; };
   const ARM = [[0.055, 0.04, 0.045], [0.02, 0.062, 0.062], [-0.08, 0.062, 0.064], [-0.2, 0.054, 0.056], [-0.29, 0.052, 0.054], [-0.35, 0.053, 0.055], [-0.42, 0.05, 0.05], [-0.56, 0.038, 0.04], [-0.605, 0.031, 0.034]];
   const LEG = [[0.07, 0.085, 0.095], [-0.03, 0.105, 0.11], [-0.18, 0.103, 0.107], [-0.33, 0.098, 0.102], [-0.42, 0.098, 0.098, 0, 0.004], [-0.5, 0.082, 0.08, 0, 0.002], [-0.58, 0.064, 0.07, 0, -0.01], [-0.72, 0.05, 0.056, 0, -0.012], [-0.9, 0.042, 0.047]];
   for (const S of ['L', 'R']) {
-    K.limb(M.red, deform(loft(dense(ARM, 44), 28), fold(0.0026, 38, 71)), 'ua' + S, 'fa' + S, k.ua);
-    K.limb(M.cloth, deform(loft(dense(LEG, 54), 30), fold(0.0036, 34, 58)), 'th' + S, 'sh' + S, k.th, 0.07);
+    K.limb(M.red, deform(loft(dense(ARM, 44), Math.round(28 * Math.max(0.5, detail))), fold(0.0026, 38, 71)), 'ua' + S, 'fa' + S, k.ua);
+    K.limb(M.cloth, deform(loft(dense(LEG, 54), Math.round(30 * Math.max(0.5, detail))), fold(0.0036, 34, 58)), 'th' + S, 'sh' + S, k.th, 0.07);
   }
   const cy = k.hipY + k.waist + k.chest, TOR = [[cy + 0.3, 0.068, 0.066, 0, -0.004], [cy + 0.28, 0.095, 0.08, 0, -0.004], [cy + 0.25, 0.15, 0.1], [cy + 0.18, 0.195, 0.125, 0, 0.004], [cy + 0.08, 0.185, 0.135, 0, 0.008], [cy - 0.04, 0.158, 0.118], [cy - 0.13, 0.15, 0.112], [cy - 0.25, 0.165, 0.122], [cy - 0.36, 0.16, 0.125], [cy - 0.42, 0.08, 0.09]];
-  K.add(M.cloth, slim('chest', loft(dense(TOR, 40), 30)), (v) => (v.y > cy - 0.05 ? ['waist', 'chest', smoothstep(cy - 0.05, cy + 0.06, v.y)] : ['pelvis', 'waist', smoothstep(cy - 0.3, cy - 0.12, v.y)]));
+  K.add(M.cloth, slim('chest', loft(dense(TOR, 40), Math.round(30 * Math.max(0.5, detail)))), (v) => (v.y > cy - 0.05 ? ['waist', 'chest', smoothstep(cy - 0.05, cy + 0.06, v.y)] : ['pelvis', 'waist', smoothstep(cy - 0.3, cy - 0.12, v.y)]));
   const ny = cy + k.neck; K.add(M.skin, loft([[ny + 0.06, 0.05, 0.05, 0, -0.012], [ny + 0.02, 0.047, 0.05, 0, -0.012], [ny - 0.03, 0.049, 0.053, 0, -0.01], [ny - 0.09, 0.062, 0.062, 0, -0.006]], 22, 0, 360, false), (v) => ['chest', 'head', smoothstep(ny - 0.06, ny + 0.03, v.y)]);
 
   // ═════════ 胸甲
@@ -138,8 +139,8 @@ export function buildModel(rig, scene) {
   const emb = (d, w = 1024, h = 1536) => canvasTex(w, h, d);
   const cape = rim(new THREE.MeshStandardMaterial({ map: emb(paintCape), bumpMap: M.weave, bumpScale: 0.4, roughness: 0.68, side: 2 }), '#ff8a5a', 3, 0.4), robe = rim(new THREE.MeshStandardMaterial({ map: emb((g, w, h) => paintRobe(g, w, h, '#1d2650', '#6f8fdc'), 512, 768), bumpMap: M.weave, bumpScale: 0.4, roughness: 0.72, side: 2 }), '#8fa4ff', 3, 0.35), rib = rim(new THREE.MeshStandardMaterial({ map: emb((g, w, h) => { g.fillStyle = '#b81a24'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e8b458'; g.lineWidth = 8; g.strokeRect(5, -10, w - 10, h + 4); for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(w / 2, 40 + i * 70, 9, 0, 7); g.stroke(); } }, 64, 512), roughness: 0.55, side: 2 }), '#ff8a5a', 3, 0.4);
   const boneOf = (q) => Object.keys(b).find((n) => b[n] === q), T = [
-    new Cloth(scene, { cols: 13, rows: 17, len: 1.17, pins: [[0.215, 0.268, 0.0], [-0.215, 0.268, 0.0]], back: 0.155, width: (r) => 1.25 + r * 1.75, bone: b.chest, mat: cape, pad: 0.075 }),
-    new Cloth(scene, { cols: 7, rows: 9, len: 0.7, pins: [[0.185, 0.03, -0.06], [-0.185, 0.03, -0.06]], back: 0.105, width: (r) => 1.08 + r * 0.45, bone: b.pelvis, mat: robe }),
+    new Cloth(scene, { cols: 13, rows: 17, len: 1.17, pins: [[0.215, 0.268, 0.0], [-0.215, 0.268, 0.0]], back: 0.155, width: (r) => 1.25 + r * 1.75, bone: b.chest, mat: cape, pad: 0.075, behind: 0.02 }),
+    new Cloth(scene, { cols: 7, rows: 9, len: 0.7, pins: [[0.185, 0.03, -0.06], [-0.185, 0.03, -0.06]], back: 0.105, width: (r) => 1.08 + r * 0.45, bone: b.pelvis, mat: robe, behind: 0.0 }),
     new Cloth(scene, { cols: 5, rows: 10, len: 0.74, pins: [[-0.082, 0.045, 0.157], [0.082, 0.045, 0.157]], back: -0.014, width: (r) => 1.02 + r * 0.3, bone: b.pelvis, mat: robe, wind: 0.4 }),
     // 長髮：馬尾三股
     ...[[0, 1, 0.86], [0.024, 1.6, 0.74], [-0.024, 1.6, 0.78]].map(([x, w, l]) => new Cloth(scene, { cols: 4, rows: 12, len: l, pins: [[x + 0.022, fitY(0.294) - Math.abs(x) * 0.4, -0.097 + Math.abs(x) * 0.5], [x - 0.022, fitY(0.294) - Math.abs(x) * 0.4, -0.097 + Math.abs(x) * 0.5]], back: 0.008, width: (r) => 1.1 + Math.sin(Math.pow(r, 0.7) * 2.9) * 0.9 * w - r * 1.05, bone: b.head, mat: M.hair, grav: 10 })),
@@ -151,6 +152,7 @@ export function buildModel(rig, scene) {
   for (const c of T) { const [x, z] = fat(boneOf(c.bone)); if (x !== 1) { c.pins = c.pins.map((q) => [q[0] * x, q[1], q[2] * z]); c.back *= z; c.topW = Math.hypot(...[0, 1, 2].map((i) => c.pins[1][i] - c.pins[0][i])); } }
   const balls = [['chest', 0, 0.12, -0.01, 0.225], ['chest', 0.12, 0.2, -0.02, 0.15], ['chest', -0.12, 0.2, -0.02, 0.15], ['pelvis', 0, 0, 0, 0.205], ['thL', 0.02, -0.1, 0, 0.19], ['thR', -0.02, -0.1, 0, 0.19], ['thL', 0.02, -0.22, 0, 0.185], ['thR', -0.02, -0.22, 0, 0.185], ['thL', 0, -0.33, 0, 0.125], ['thR', 0, -0.33, 0, 0.125], ['shL', 0, -0.08, 0, 0.1], ['shR', 0, -0.08, 0, 0.1], ['shL', 0, -0.28, 0, 0.085], ['shR', 0, -0.28, 0, 0.085], ['head', 0, 0.13, -0.01, 0.118], ['uaL', 0, -0.04, 0, 0.13], ['uaR', 0, -0.04, 0, 0.13]]
     .map(([n, x, y, z, r]) => ({ bone: b[n], l: V(x * fat(n)[0], y, z), v: V(0, 0, 0), r: r * fat(n)[0], x: 0, y: 0, z: 0 }));
+  setDetail(1);
   return {
     meshes: T.map((c) => c.mesh), // 布料在世界座標，另外列出供剪影使用
     base: [0, 1.06, 0], tip: [0, 1.98, 0.02], // 刀光取樣點（武器局部座標）

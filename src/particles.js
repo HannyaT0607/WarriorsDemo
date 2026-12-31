@@ -25,7 +25,7 @@ export class Particles {
   shatter(x, y, z, n) { this.shard(x, y, z, n, 3.4); this.dust({ x, z }, 2, 1.1); }
   update(dt) {
     this.sp.update(dt); this.du.update(dt);
-    this.d.forEach((p, i) => { if (p.l > 0) { p.l -= dt; p.vy -= 16 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rx += p.w * dt; p.ry += p.w * 0.7 * dt; if (p.y < 0.05) { p.y = 0.05; p.vy *= -0.35; p.vx *= 0.6; p.vz *= 0.6; p.w *= 0.5; } _s.setScalar(p.s * Math.min(1, p.l * 3)); } else _s.setScalar(0); _m.compose(_p.set(p.x || 0, p.y || 0, p.z || 0), _q.setFromEuler(_e.set(p.rx || 0, p.ry || 0, 0)), _s); this.sh.setMatrixAt(i, _m); });
+    this.d.forEach((p, i) => { if (p.l <= 0 && p.off) return; p.off = p.l <= 0; if (p.l > 0) { p.l -= dt; p.vy -= 16 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rx += p.w * dt; p.ry += p.w * 0.7 * dt; if (p.y < 0.05) { p.y = 0.05; p.vy *= -0.35; p.vx *= 0.6; p.vz *= 0.6; p.w *= 0.5; } _s.setScalar(p.s * Math.min(1, p.l * 3)); } else _s.setScalar(0); _m.compose(_p.set(p.x || 0, p.y || 0, p.z || 0), _q.setFromEuler(_e.set(p.rx || 0, p.ry || 0, 0)), _s); this.sh.setMatrixAt(i, _m); });
     this.sh.instanceMatrix.needsUpdate = true;
   }
 }
