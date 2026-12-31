@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { loft, box, ball, cone, cyl, ring, at, merge, Parts, Skin, canvasTex, rim, deform, weldNormals, surf, wire, scroll, edge, shell, lames, beast, beastEyes, blade, smoothstep } from '../../src/modelkit.js';
 import { Cloth } from '../../src/cloth.js';
-import { buildHead } from './head.js';
+import { buildHead, fitY } from './head.js';
 
 const N = (x) => { const s = Math.sin(x * 127.1) * 43758.5453; return s - Math.floor(s); };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -50,7 +50,7 @@ export function buildModel(rig, scene) {
     K.limb(M.red, deform(loft(dense(ARM, 44), 28), fold(0.0026, 38, 71)), 'ua' + S, 'fa' + S, k.ua);
     K.limb(M.cloth, deform(loft(dense(LEG, 54), 30), fold(0.0036, 34, 58)), 'th' + S, 'sh' + S, k.th, 0.07);
   }
-  const cy = k.hipY + k.waist + k.chest, TOR = [[cy + 0.34, 0.056, 0.058, 0, -0.004], [cy + 0.3, 0.075, 0.07, 0, -0.004], [cy + 0.25, 0.15, 0.1], [cy + 0.18, 0.195, 0.125, 0, 0.004], [cy + 0.08, 0.185, 0.135, 0, 0.008], [cy - 0.04, 0.158, 0.118], [cy - 0.13, 0.15, 0.112], [cy - 0.25, 0.165, 0.122], [cy - 0.36, 0.16, 0.125], [cy - 0.42, 0.08, 0.09]];
+  const cy = k.hipY + k.waist + k.chest, TOR = [[cy + 0.3, 0.068, 0.066, 0, -0.004], [cy + 0.28, 0.095, 0.08, 0, -0.004], [cy + 0.25, 0.15, 0.1], [cy + 0.18, 0.195, 0.125, 0, 0.004], [cy + 0.08, 0.185, 0.135, 0, 0.008], [cy - 0.04, 0.158, 0.118], [cy - 0.13, 0.15, 0.112], [cy - 0.25, 0.165, 0.122], [cy - 0.36, 0.16, 0.125], [cy - 0.42, 0.08, 0.09]];
   K.add(M.cloth, loft(dense(TOR, 40), 30), (v) => (v.y > cy - 0.05 ? ['waist', 'chest', smoothstep(cy - 0.05, cy + 0.06, v.y)] : ['pelvis', 'waist', smoothstep(cy - 0.3, cy - 0.12, v.y)]));
   const ny = cy + k.neck; K.add(M.skin, loft([[ny + 0.06, 0.05, 0.05, 0, -0.012], [ny + 0.02, 0.047, 0.05, 0, -0.012], [ny - 0.03, 0.049, 0.053, 0, -0.01], [ny - 0.09, 0.062, 0.062, 0, -0.006]], 22, 0, 360, false), (v) => ['chest', 'head', smoothstep(ny - 0.06, ny + 0.03, v.y)]);
 
@@ -138,9 +138,9 @@ export function buildModel(rig, scene) {
     new Cloth(scene, { cols: 7, rows: 9, len: 0.7, pins: [[0.185, 0.03, -0.06], [-0.185, 0.03, -0.06]], back: 0.105, width: (r) => 1.08 + r * 0.45, bone: b.pelvis, mat: robe }),
     new Cloth(scene, { cols: 5, rows: 10, len: 0.74, pins: [[-0.082, 0.045, 0.157], [0.082, 0.045, 0.157]], back: -0.014, width: (r) => 1.02 + r * 0.3, bone: b.pelvis, mat: robe, wind: 0.4 }),
     // 長髮：馬尾三股
-    ...[[0, 1, 0.86], [0.024, 1.6, 0.74], [-0.024, 1.6, 0.78]].map(([x, w, l]) => new Cloth(scene, { cols: 4, rows: 12, len: l, pins: [[x + 0.022, 0.294 - Math.abs(x) * 0.4, -0.097 + Math.abs(x) * 0.5], [x - 0.022, 0.294 - Math.abs(x) * 0.4, -0.097 + Math.abs(x) * 0.5]], back: 0.008, width: (r) => 1.1 + Math.sin(Math.pow(r, 0.7) * 2.9) * 0.9 * w - r * 1.05, bone: b.head, mat: M.hair, grav: 10 })),
-    new Cloth(scene, { cols: 2, rows: 11, len: 0.86, pins: [[0.03, 0.2, -0.122], [0.05, 0.212, -0.115]], width: () => 1.7, bone: b.head, mat: rib, grav: 5, wind: 1.6 }),
-    new Cloth(scene, { cols: 2, rows: 11, len: 0.76, pins: [[-0.05, 0.212, -0.115], [-0.03, 0.2, -0.122]], width: () => 1.7, bone: b.head, mat: rib, grav: 5, wind: 1.6 }),
+    ...[[0, 1, 0.86], [0.024, 1.6, 0.74], [-0.024, 1.6, 0.78]].map(([x, w, l]) => new Cloth(scene, { cols: 4, rows: 12, len: l, pins: [[x + 0.022, fitY(0.294) - Math.abs(x) * 0.4, -0.097 + Math.abs(x) * 0.5], [x - 0.022, fitY(0.294) - Math.abs(x) * 0.4, -0.097 + Math.abs(x) * 0.5]], back: 0.008, width: (r) => 1.1 + Math.sin(Math.pow(r, 0.7) * 2.9) * 0.9 * w - r * 1.05, bone: b.head, mat: M.hair, grav: 10 })),
+    new Cloth(scene, { cols: 2, rows: 11, len: 0.86, pins: [[0.03, fitY(0.2), -0.122], [0.05, fitY(0.212), -0.115]], width: () => 1.7, bone: b.head, mat: rib, grav: 5, wind: 1.6 }),
+    new Cloth(scene, { cols: 2, rows: 11, len: 0.76, pins: [[-0.05, fitY(0.212), -0.115], [-0.03, fitY(0.2), -0.122]], width: () => 1.7, bone: b.head, mat: rib, grav: 5, wind: 1.6 }),
     new Cloth(scene, { cols: 2, rows: 8, len: 0.52, pins: [[0.105, 0.01, 0.145], [0.135, 0.01, 0.135]], width: (r) => 1.3 + r * 0.4, bone: b.pelvis, mat: rib, wind: 0.7 }),
     ...[0, 1, 2].map((i) => new Cloth(scene, { cols: 2, rows: 7, len: 0.3 + i * 0.035, pins: [[(i - 1) * 0.014, 1.03, -0.02], [(i - 1) * 0.014, 1.03, 0.02]], width: (r) => 1 + r * 0.9, bone: b.weapon, mat: rib, grav: 9 })),
   ];

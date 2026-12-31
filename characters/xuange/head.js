@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { loft, ball, cone, cyl, ring, at, wire, merge, weldNormals, canvasTex, edge, scroll, smoothstep } from '../../src/modelkit.js';
 
 // y, 半寬, 前緣 z, 後緣 z
-const SEC = [[0.267, 0.002, -0.018, -0.022], [0.262, 0.026, 0.012, -0.05], [0.25, 0.046, 0.038, -0.074], [0.232, 0.061, 0.06, -0.092], [0.205, 0.0725, 0.0785, -0.105], [0.175, 0.0768, 0.0868, -0.108], [0.145, 0.077, 0.0885, -0.103], [0.12, 0.0757, 0.0872, -0.094], [0.095, 0.0715, 0.0862, -0.081], [0.07, 0.0642, 0.0852, -0.065], [0.048, 0.054, 0.0838, -0.05], [0.03, 0.0418, 0.0815, -0.038], [0.014, 0.028, 0.077, -0.024], [0.003, 0.018, 0.068, -0.008], [-0.003, 0.003, 0.05, 0.03]];
+const SEC = [[0.267, 0.002, -0.018, -0.022], [0.262, 0.026, 0.012, -0.05], [0.25, 0.046, 0.038, -0.074], [0.232, 0.061, 0.06, -0.092], [0.205, 0.0725, 0.0785, -0.105], [0.175, 0.0768, 0.0868, -0.108], [0.145, 0.077, 0.0885, -0.103], [0.12, 0.0757, 0.0872, -0.094], [0.095, 0.0715, 0.0862, -0.081], [0.07, 0.0622, 0.0852, -0.065], [0.048, 0.0485, 0.0838, -0.05], [0.03, 0.0355, 0.0815, -0.038], [0.014, 0.0225, 0.077, -0.024], [0.003, 0.018, 0.068, -0.008], [-0.003, 0.003, 0.05, 0.03]];
 const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
 function sec(y) { let i = 0; while (i < SEC.length - 2 && y < SEC[i + 1][0]) i++; const A = SEC[Math.max(0, i - 1)], B = SEC[i], C = SEC[i + 1], D = SEC[Math.min(SEC.length - 1, i + 2)], t = Math.min(1, Math.max(0, (y - B[0]) / (C[0] - B[0]))); return [1, 2, 3].map((k) => cr(A[k], B[k], C[k], D[k], t)); }
 const G = (x, s) => Math.exp(-(x * x) / (2 * s * s));
@@ -17,7 +17,7 @@ function relief(x, y) {
   z += 0.0052 * G(a - 0.0092, 0.0034) * G(y - 0.0938, 0.0042); // 鼻翼
   z += 0.0042 * G(a - 0.0055, 0.0065) * G(y - 0.0722, 0.0029) + 0.0052 * G(x, 0.0115) * G(y - 0.0632, 0.0034); // 上下唇
   z -= 0.0046 * G(x, 0.0145) * G(y - 0.0682, 0.0013); z -= 0.0022 * G(x, 0.012) * G(y - 0.0545, 0.003); // 唇縫、頦唇溝
-  z += 0.0042 * G(x, 0.0125) * G(y - 0.03, 0.0085); // 下巴
+  z += 0.0055 * G(x, 0.0115) * G(y - 0.027, 0.011); // 下巴
   z += 0.0032 * G(a - 0.05, 0.013) * G(y - 0.108, 0.011); z -= 0.0034 * G(a - 0.05, 0.012) * G(y - 0.075, 0.015); // 顴骨、面頰
   return z;
 }
@@ -38,7 +38,19 @@ function eye(s) {
 }
 const lidPt = (s, u, f, o = 0.0044, dy = 0) => { const x = u * 0.0172, b = 0.0042 * (1 - Math.min(1, u * u) * 0.8); return new THREE.Vector3(s * (EX + x), EY + f(Math.max(-1, Math.min(1, u))) + dy, faceZ(EX, EY) + b - Math.abs(x) * 0.06 - x * 0.16 + o - 0.0032); };
 
-export function buildHead(P, M) {
+// ── 五官比例校正：雕塑完成後，用一條平滑曲線重新分配垂直比例（調臉長、額高只動這裡）
+//   [雕塑時的 y, 最終 y]。目標：眉→鼻底＝鼻底→下巴，頭高寬比約 1.5
+const PROP = [[-0.12, -0.091], [-0.003, 0.0262], [0.03, 0.0432], [0.057, 0.0582], [0.0685, 0.0675], [0.0935, 0.0893], [0.1275, 0.1262], [0.15, 0.148], [0.2, 0.1935], [0.267, 0.2545], [0.45, 0.4375]];
+const slope = PROP.map((_, i) => { if (!i || i === PROP.length - 1) return 1; const a = (PROP[i][1] - PROP[i - 1][1]) / (PROP[i][0] - PROP[i - 1][0]), b = (PROP[i + 1][1] - PROP[i][1]) / (PROP[i + 1][0] - PROP[i][0]); return (2 * a * b) / (a + b); });
+export function fitY(y) {
+  const n = PROP.length; if (y <= PROP[0][0]) return y + PROP[0][1] - PROP[0][0]; if (y >= PROP[n - 1][0]) return y + PROP[n - 1][1] - PROP[n - 1][0];
+  let i = 0; while (y > PROP[i + 1][0]) i++; const [x0, y0] = PROP[i], [x1, y1] = PROP[i + 1], h = x1 - x0, t = (y - x0) / h, u = t * t, w = u * t;
+  return (2 * w - 3 * u + 1) * y0 + (w - 2 * u + t) * h * slope[i] + (3 * u - 2 * w) * y1 + (w - u) * h * slope[i + 1];
+}
+function fit(g) { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const y = p.getY(i), d = (fitY(y + 1e-4) - fitY(y - 1e-4)) / 2e-4, a = n.getX(i), b = n.getY(i) / d, c = n.getZ(i), l = Math.hypot(a, b, c) || 1; p.setY(i, fitY(y)); n.setXYZ(i, a / l, b / l, c / l); } return g; }
+
+export function buildHead(parts, M) {
+  const P = { add: (b, m, ...g) => parts.add(b, m, ...g.map(fit)) };
   const Z = new THREE.Vector3(0, 0, 1), us = [-1, -0.7, -0.35, 0, 0.35, 0.7, 1];
   M.face.map = canvasTex(1024, 1024, paintFace); M.eye = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, paintEye), roughness: 0.12 });
   P.add('head', M.face, skull()); P.add('head', M.eye, eye(1), eye(-1));
@@ -54,7 +66,7 @@ export function buildHead(P, M) {
   }
   // ── 頭髮：頭皮底＋髮束
   const cap = []; for (let i = 0; i <= 16; i++) { const y = 0.268 - i * 0.0172; cap.push(y); } const CP = [], CI = [], CU = [], n = 48;
-  const line = (a) => { a = Math.abs(a); return a < 40 ? 0.203 - 0.012 * G(a, 9) + 0.004 * G(a - 26, 10) : a < 64 ? 0.2025 - (a - 40) * 0.0016 : a < 84 ? 0.164 - (a - 64) * 0.0017 : a < 104 ? 0.13 - (a - 84) * 0.0045 : Math.max(-0.012, 0.04 - (a - 104) * 0.0022); }; // 髮際線
+  const line = (a) => { a = Math.abs(a); return a < 40 ? 0.203 - 0.012 * G(a, 9) + 0.004 * G(a - 26, 10) : a < 64 ? 0.2025 - (a - 40) * 0.0016 : a < 84 ? 0.164 - (a - 64) * 0.0017 : a < 104 ? 0.13 - (a - 84) * 0.0045 : Math.max(0.034, 0.04 - (a - 104) * 0.0022); }; // 髮際線
   for (let j = 0; j <= n; j++) for (let i = 0; i <= 16; i++) { const a = (j / n) * 360 - 180, y = 0.267 + (line(a) - 0.267) * (i / 16), q = scalp(a, y, (0.006 + 0.006 * smoothstep(0.22, 0.262, y)) * smoothstep(1.02, 0.86, i / 16)); CP.push(q.x, q.y, q.z); CU.push((j / n) * 10, i / 16); if (j < n && i < 16) { const e = j * 17 + i; CI.push(e, e + 1, e + 17, e + 17, e + 1, e + 18); } }
   const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(CP, 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(CU, 2)); cg.setIndex(CI); P.add('head', M.hair, weldNormals(cg));
   const lock = (pts, w, o = {}) => P.add('head', M.hair, wire(pts, 1, 1, { sides: 9, seg: 24, flat: 0.28, ...o, ease: o.ease || ((t) => w * (0.35 + 0.65 * Math.sin(Math.min(1, t * 1.7) * Math.PI * 0.5)) * Math.pow(1 - t, 0.55) + 0.0006) }));
@@ -64,7 +76,7 @@ export function buildHead(P, M) {
     for (const [x0, x1, x2, len, w, z] of [[0.006, 0.02, 0.026, 0.07, 0.0095, 0.012], [0.012, 0.036, 0.052, 0.085, 0.0125, 0.013], [0.022, 0.054, 0.068, 0.115, 0.0135, 0.009], [0.004, 0.012, 0.01, 0.052, 0.0065, 0.014]]) lock([scalp(s * x0 * 700, 0.212, 0.006), onFace(s * (x0 + x1) * 0.55, 0.2, z), new THREE.Vector3(s * x1, 0.196 - len * 0.42, faceZ(Math.min(0.06, x1), 0.196 - len * 0.42) + z * 0.75), new THREE.Vector3(s * x2, 0.2 - len, faceZ(Math.min(0.062, x2), 0.2 - len) + z * 0.5 + 0.003)], w); // 瀏海
     for (const [a, l, w, o] of [[78, 0.19, 0.013, 0.01], [87, 0.215, 0.015, 0.011], [96, 0.17, 0.013, 0.013], [69, 0.135, 0.012, 0.011], [60, 0.105, 0.011, 0.012], [51, 0.085, 0.009, 0.013]]) lock([scalp(s * a, 0.196, 0.006), scalp(s * a, 0.16, o), scalp(s * a, 0.11, o + 0.004), new THREE.Vector3(s * (a > 66 ? 0.082 : 0.079), 0.17 - l * 0.7, a > 66 ? 0.03 : 0.047), new THREE.Vector3(s * (0.066 + w), 0.19 - l, a > 66 ? 0.036 : 0.056)], w); // 鬢髮
   }
-  for (let i = 0; i < 9; i++) { const a = 122 + i * 14.5; lock([scalp(a, 0.1, 0.007), scalp(a, 0.05, 0.01), scalp(a, 0.0, 0.016), new THREE.Vector3(Math.sin((a * Math.PI) / 180) * 0.055, -0.03 - Math.abs(RND(i)) * 0.03, -0.07)], 0.021); } // 後頸
+  for (let i = 0; i < 9; i++) { const a = 122 + i * 14.5; lock([scalp(a, 0.1, 0.007), scalp(a, 0.05, 0.01), scalp(a, 0.03, 0.014), new THREE.Vector3(Math.sin((a * Math.PI) / 180) * 0.055, -0.03 - Math.abs(RND(i)) * 0.03, -0.07)], 0.021); } // 後頸
   P.add('head', M.hair, at(ball(0.043, 16, 12), 0, 0.297, -0.056, 0, 0, 0, 1, 1.05, 1)); for (let i = 0; i < 7; i++) { const a = i * 0.9; P.add('head', M.hair, wire([0, 1, 2, 3, 4].map((k) => { const t = k / 4, b = a + t * 2.4; return [Math.cos(b) * 0.043 * Math.sin(0.4 + t * 2.2), 0.297 + Math.cos(0.4 + t * 2.2) * 0.045, -0.056 + Math.sin(b) * 0.043 * Math.sin(0.4 + t * 2.2)]; }), 0.009, 0.007, { out: (p) => new THREE.Vector3(p.x, p.y - 0.297, p.z + 0.056), flat: 0.6 })); }
   // ── 抹額與額飾
   const band = []; for (let i = 0; i <= 48; i++) { const a = (i / 48) * 360 - 180; band.push(scalp(a, 0.196 + 0.012 * Math.cos((a * Math.PI) / 180) * -1 + 0.006, 0.013 + 0.0095 * smoothstep(20, 60, Math.abs(a)))); }
