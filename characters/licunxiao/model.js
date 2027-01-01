@@ -1,6 +1,7 @@
 // 李存孝的外觀：黑鐵裂金甲、染血破黃披風、獸首勾刃斧。骨頭座標慣例同玄戈。
 import * as THREE from 'three';
 import { loft, box, ball, cone, cyl, ring, at, merge, Parts, Skin, canvasTex, setDetail, rim, deform, weldNormals, surf, wire, scroll, edge, shell, smoothstep } from '../../src/modelkit.js';
+import { paintMaterials } from '../../src/look.js';
 import { Cloth } from '../../src/cloth.js';
 import { buildHead, fitY, setHeadDetail } from './head.js';
 
@@ -36,12 +37,12 @@ function materials() {
   const P = (o, r) => rim(new THREE.MeshPhysicalMaterial(o), ...(r || [])), S = (o, r) => rim(new THREE.MeshStandardMaterial(o), ...(r || [])), warm = ['#ff9a5a', 3, 0.4];
   return {
     iron: P({ map: crack(['#2a2327', '#463b3f'], [2, 1]), metalness: 0.62, roughness: 0.46, clearcoat: 0.25, clearcoatRoughness: 0.4, bumpMap: worn, bumpScale: 0.9, side: 2 }, warm),
-    dark: P({ color: '#352c31', metalness: 0.6, roughness: 0.45, clearcoat: 0.2, bumpMap: worn, bumpScale: 0.8, side: 2 }, warm),
+    dark: P({ color: '#4a3f42', metalness: 0.6, roughness: 0.45, clearcoat: 0.2, bumpMap: worn, bumpScale: 0.8, side: 2 }, warm),
     gold: S({ color: '#b98335', metalness: 1, roughness: 0.38, roughnessMap: worn, bumpMap: worn, bumpScale: 0.6, side: 2 }, ['#ffcf90', 2.5, 0.4]),
     bone: S({ color: '#8f6a35', metalness: 0.85, roughness: 0.42, bumpMap: worn, bumpScale: 1, side: 2 }, ['#ffcf90', 3, 0.35]),
     fang: S({ color: '#d8cbb0', roughness: 0.45, side: 2 }),
     red: S({ color: '#74121a', roughness: 0.78, bumpMap: weave, bumpScale: 0.5, side: 2 }, ['#ff6a4a', 3, 0.35]),
-    cloth: S({ color: '#1d191d', roughness: 0.88, bumpMap: weave, bumpScale: 0.6, side: 2 }, ['#c08a70', 3, 0.28]),
+    cloth: S({ color: '#2b2526', roughness: 0.88, bumpMap: weave, bumpScale: 0.6, side: 2 }, ['#c08a70', 3, 0.28]),
     leather: S({ color: '#38241b', roughness: 0.6, bumpMap: grain, bumpScale: 1, side: 2 }),
     skin: S({ color: '#d9a683', roughness: 0.56, side: 2 }, ['#ff9060', 3, 0.35]), face: S({ roughness: 0.54 }, ['#ff9060', 3, 0.35]), nail: new THREE.MeshStandardMaterial({ color: '#a8796a', roughness: 0.35 }),
     lash: new THREE.MeshStandardMaterial({ color: '#0e0808', roughness: 0.7, side: 2 }),
@@ -51,7 +52,7 @@ function materials() {
   };
 }
 function paintShawl(g, w, h) { // u：繞頸一圈；v：上（頸）→下（襬）
-  g.fillStyle = '#dba63a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { const x = N(i) * w, W = 6 + N(i * 3) * 34, l = g.createLinearGradient(x - W, 0, x + W, 0); l.addColorStop(0, 'rgba(0,0,0,0)'); l.addColorStop(0.5, i % 2 ? 'rgba(50,22,4,.3)' : 'rgba(255,224,140,.22)'); l.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = l; g.fillRect(x - W, 0, W * 2, h); }
+  g.fillStyle = '#b98a3c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { const x = N(i) * w, W = 6 + N(i * 3) * 34, l = g.createLinearGradient(x - W, 0, x + W, 0); l.addColorStop(0, 'rgba(0,0,0,0)'); l.addColorStop(0.5, i % 2 ? 'rgba(50,22,4,.3)' : 'rgba(255,224,140,.22)'); l.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = l; g.fillRect(x - W, 0, W * 2, h); }
   for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(54,28,10,${N(i) * 0.14})`; g.beginPath(); g.arc(N(i * 5) * w, N(i * 9) * h, 6 + N(i) * 40, 0, 7); g.fill(); } g.save(); g.translate(w * 0.62, h * 0.35); blood(g, w * 0.26, h * 0.6, 7, 3); g.restore();
   g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 34; i++) { const x = (i / 34) * w, c = Math.abs(x / w - 0.5), d = h * (c < 0.07 ? 0.01 : 0.03 + N(i * 7) * 0.16), W = 8 + N(i) * 16; g.beginPath(); g.moveTo(x - W, h + 1); g.lineTo(x + N(i + 3) * 8, h - d); g.lineTo(x + W, h + 1); g.fill(); } g.globalCompositeOperation = 'source-over';
 }
@@ -74,7 +75,7 @@ function claw(P, M, rig) {
 
 export function buildModel(rig, scene, detail = 1) {
   setDetail(detail); setHeadDetail(detail * 1.25);
-  const M = materials(); for (const n of ['gold', 'lash', 'leather', 'nail', 'fang', 'eye']) M[n].userData.fine = true;
+  const M = paintMaterials(materials()); for (const n of ['gold', 'lash', 'leather', 'nail', 'fang', 'eye']) M[n].userData.fine = true;
   const parts = new Parts(), b = rig.b, k = rig.sk, dt = Math.max(0.5, detail);
   const BUILD = { chest: [0.94, 0.92], waist: [0.9, 0.9], pelvis: [0.9, 0.9], ua: [0.88, 0.88], sp: [0.9, 0.9], fa: [0.9, 0.9], th: [0.9, 0.9], sh: [0.92, 0.92], ft: [0.96, 0.98] }, HEAD = 1.06;
   const fat = (n) => BUILD[n] || BUILD[n.slice(0, 2)] || [1, 1], slim = (n, g) => { const [x, z] = fat(n); return x === 1 ? g : g.scale(x, 1, z); };
@@ -146,7 +147,7 @@ export function buildModel(rig, scene, detail = 1) {
 
   // ═════════ 布料
   const R = (base, dark, o, glow = '#ffb060') => rim(new THREE.MeshStandardMaterial({ map: rag(base, dark, o), alphaTest: 0.5, roughness: 0.84, side: 2 }), glow, 3, 0.28);
-  const YC = R('#d9a337', 'rgba(70,10,10,.6)', { w: 1024, h: 1536, tear: 0.3, strips: 10, holes: 15, bl: 9, seed: 2 }), YS = R('#dba63c', 'rgba(90,14,12,.6)', { tear: 0.34, strips: 4, holes: 5, bl: 5, seed: 9 }), RS = R('#85141e', 'rgba(16,2,8,.7)', { tear: 0.34, strips: 4, holes: 5, bl: 2, seed: 15 }, '#ff6a4a'), RB = R('#6e121c', 'rgba(12,2,8,.75)', { w: 768, h: 1024, tear: 0.34, strips: 9, holes: 9, bl: 3, seed: 21 }, '#ff6a4a');
+  const YC = R('#b5863a', 'rgba(70,10,10,.6)', { w: 1024, h: 1536, tear: 0.3, strips: 10, holes: 15, bl: 9, seed: 2 }), YS = R('#b98a3e', 'rgba(90,14,12,.6)', { tear: 0.34, strips: 4, holes: 5, bl: 5, seed: 9 }), RS = R('#85141e', 'rgba(16,2,8,.7)', { tear: 0.34, strips: 4, holes: 5, bl: 2, seed: 15 }, '#ff6a4a'), RB = R('#6e121c', 'rgba(12,2,8,.75)', { w: 768, h: 1024, tear: 0.34, strips: 9, holes: 9, bl: 3, seed: 21 }, '#ff6a4a');
   const TB = new THREE.MeshStandardMaterial({ map: canvasTex(256, 768, (g, w, h) => { g.fillStyle = '#1d171a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 7; i++) { const y = i * h / 7; g.fillStyle = i % 2 ? '#2c2427' : '#231c1f'; g.strokeStyle = '#b98a40'; g.lineWidth = 9; g.beginPath(); g.moveTo(6, y - 40); g.lineTo(6, y + 76); g.lineTo(w / 2, y + 138); g.lineTo(w - 6, y + 76); g.lineTo(w - 6, y - 40); g.fill(); g.stroke(); g.lineWidth = 4; g.beginPath(); g.moveTo(w / 2, y + 20); g.lineTo(w / 2 - 34, y + 62); g.lineTo(w / 2, y + 104); g.lineTo(w / 2 + 34, y + 62); g.closePath(); g.stroke(); } g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.moveTo(0, h - 92); g.lineTo(w / 2, h - 2); g.lineTo(w, h - 92); g.lineTo(w, h); g.lineTo(0, h); g.fill(); }), metalness: 0.5, roughness: 0.5, bumpMap: M.worn, bumpScale: 0.8, side: 2, alphaTest: 0.5 });
   const C = (o) => new Cloth(scene, o), pel = b.pelvis, hy = fitY(0.352);
   const T = [

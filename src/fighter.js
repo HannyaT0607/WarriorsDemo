@@ -1,4 +1,5 @@
 // 角色狀態機：移動、連段、取消、判定事件。招式內容全部來自 characters/*/moves.js。
+import { bake } from './look.js';
 import * as THREE from 'three';
 import { Rig, Skeleton, sampleClip } from './rig.js';
 import { defaultStance } from './stance.js';
@@ -10,6 +11,7 @@ export const ARENA = 58;
 export class Fighter {
   constructor(char, game) {
     this.char = char; this.game = game; const sk = (this.sk = new Skeleton(char.skeleton, char.stance.base)); this.stance = { ...defaultStance, ...char.stance }; this.rig = new Rig(sk); this.model = char.buildModel(this.rig, game.scene, game.detail); game.scene.add(this.rig.root);
+    { const r = this.rig, body = [], wp = []; r.restPose(); r.root.updateMatrixWorld(true); r.root.traverse((m) => { if (!m.isMesh) return; let o = m, w = false; while ((o = o.parent)) if (o === r.b.weapon || (r.b.weapon2 && o === r.b.weapon2)) w = true; (w ? wp : body).push(m); }); bake(game.renderer, body, { range: 0.13 }); bake(game.renderer, wp, { range: 0.08, size: 512 }); }
     this.pos = this.rig.root.position; this.yaw = 0; this.vel = new THREE.Vector3(); this.y = 0; this.vy = 0; this.grounded = true;
     this.pose = sk.basePose(); this.snap = sk.basePose(); this.raw = sk.basePose(); this.idleT = 0; this.bt = 1; this.bd = 0.1;
     this.state = 'idle'; this.move = null; this.t = 0; this.runT = 0; this.phase = 0; this.n = 0; this.idleT = 0;

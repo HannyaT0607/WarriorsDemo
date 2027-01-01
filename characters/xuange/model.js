@@ -1,6 +1,7 @@
 // 玄戈的外觀（畫風基準）。骨頭局部座標：四肢沿 -Y 延伸、軀幹 +Z 為正面、+X 為角色左手邊。
 import * as THREE from 'three';
 import { loft, box, ball, cone, cyl, ring, at, merge, Parts, Skin, canvasTex, setDetail, rim, deform, weldNormals, surf, wire, scroll, edge, shell, lames, beast, beastEyes, blade, smoothstep } from '../../src/modelkit.js';
+import { paintMaterials } from '../../src/look.js';
 import { Cloth } from '../../src/cloth.js';
 import { buildHead, fitY, setHeadDetail } from './head.js';
 
@@ -39,7 +40,7 @@ function hand(s) {
 
 export function buildModel(rig, scene, detail = 1) {
   setDetail(detail); setHeadDetail(detail * 1.25);
-  const M = materials(); for (const n of ['gold', 'glow', 'lash', 'leather']) M[n].userData.fine = true; // 細小金飾不投影，省一半三角形
+  const M = paintMaterials(materials()); for (const n of ['gold', 'glow', 'lash', 'leather']) M[n].userData.fine = true; // 細小金飾不投影，省一半三角形
   const parts = new Parts(), b = rig.b, k = rig.sk;
   // ── 體型校正：各部位的粗細倍率 [左右, 前後]，要壯要瘦只改這張表
   const BUILD = { chest: [0.87, 0.87], waist: [0.84, 0.86], pelvis: [0.86, 0.87], ua: [0.8, 0.82], fa: [0.86, 0.86], th: [0.83, 0.84], sh: [0.87, 0.88], ft: [0.92, 0.95] }, HEAD = 1.06;

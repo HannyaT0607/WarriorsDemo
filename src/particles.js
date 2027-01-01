@@ -15,8 +15,8 @@ class Sprites { // 沿速度方向拉長的面片
 export class Particles {
   constructor(scene) {
     this.sp = new Sprites(scene, 700, 'float d=max(0.,1.-length(u));float c=pow(d,1.4)*k.x;vec3 h=mix(vec3(1.,.42,.1),vec3(1.,.93,.7),d*k.x);gl_FragColor=vec4(h,min(1.,c*2.4));', THREE.AdditiveBlending);
-    this.du = new Sprites(scene, 220, 'float r=length(u);float n=sin(u.x*5.+k.y*30.)*sin(u.y*4.-k.y*17.)*.14;float d=smoothstep(1.,.15,r+n);gl_FragColor=vec4(mix(vec3(.43,.34,.38),vec3(.78,.64,.52),u.y*.4+.5),d*.34*k.x);', THREE.NormalBlending);
-    const n = (this.N = 520); this.sh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.1), new THREE.MeshStandardMaterial({ color: '#b08060', roughness: 0.9, flatShading: true }), n); this.sh.frustumCulled = false; this.sh.castShadow = true; this.sh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(this.sh);
+    this.du = new Sprites(scene, 220, 'float r=length(u);float n=sin(u.x*5.+k.y*30.)*sin(u.y*4.-k.y*17.)*.14;float d=smoothstep(1.,.15,r+n);gl_FragColor=vec4(mix(vec3(.50,.43,.33),vec3(.80,.72,.58),u.y*.4+.5),d*.34*k.x);', THREE.NormalBlending);
+    const n = (this.N = 520); this.sh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.1), new THREE.MeshStandardMaterial({ color: '#5a5148', roughness: 0.9, flatShading: true }), n); this.sh.frustumCulled = false; this.sh.castShadow = true; this.sh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(this.sh);
     this.d = Array.from({ length: n }, () => ({ l: 0 })); this.i = 0;
   }
   hit(x, y, z, dx, dz, n) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), v = rnd(3, 11); this.sp.add({ x, y, z, vx: dx * v * 0.7 + Math.cos(a) * v * 0.6, vy: rnd(-1, 6), vz: dz * v * 0.7 + Math.sin(a) * v * 0.6, s: rnd(0.08, 0.2), m: rnd(0.18, 0.45), g: 16, dr: 3 }); } this.shard(x, y, z, 1, 3); }

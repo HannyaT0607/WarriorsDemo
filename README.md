@@ -47,6 +47,8 @@ characters/            角色模組（每個角色的骨架、站姿、招式、
     lines.js           台詞文字與出現時機
     model.js  head.js  外觀、武器、布料、頭部
   muren/index.js       最小範本：矮壯比例、雙刀、三節尾巴（?char=muren）
+src/look.js            畫風：明暗烘焙、手繪底圖、調色（要改整體色調從這裡改）
+src/troops.js          雜兵造型與手繪圖集
 src/                   引擎：rig（骨架與 IK）、stance（預設站姿）、fighter（狀態機）、crowd、voice、modelkit（建模工具）…
 vendor/three           three.js 0.187.0
 vendor/vfx             00GameDevs VFX Library（全部 109 款）

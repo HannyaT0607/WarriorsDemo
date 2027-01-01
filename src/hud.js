@@ -31,7 +31,7 @@ export class HUD {
     const g = this.map, W = 320, R = 34, k = W / 2 / R; g.clearRect(0, 0, W, W); g.save(); g.beginPath(); g.arc(160, 160, 158, 0, 7); g.clip(); g.translate(160, 160); g.rotate(this.g.cam.yaw + Math.PI); g.scale(1, 1);
     const X = (x) => (x - f.pos.x) * k, Z = (z) => (z - f.pos.z) * k; // 地圖上方＝鏡頭前方
     g.strokeStyle = 'rgba(227,176,75,.55)'; g.lineWidth = 3; for (const r of [20, 60]) { g.beginPath(); g.arc(X(0), Z(0), r * k, 0, 7); g.stroke(); }
-    g.fillStyle = 'rgba(190,170,190,.55)'; for (const [x, z, r] of this.g.world.col) { g.beginPath(); g.arc(X(x), Z(z), r * k, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(179,171,163,.55)'; for (const [x, z, r] of this.g.world.col) { g.beginPath(); g.arc(X(x), Z(z), r * k, 0, 7); g.fill(); }
     for (const e of this.g.crowd.u) { if (e.st === 6) continue; g.fillStyle = e.officer ? '#ffd24a' : '#ff5a4a'; const s = e.officer ? 12 : 5; g.fillRect(X(e.x) - s / 2, Z(e.z) - s / 2, s, s); }
     g.rotate(-f.yaw); g.fillStyle = '#7fe0ff'; g.strokeStyle = '#0a1226'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 15); g.lineTo(10, -10); g.lineTo(0, -4); g.lineTo(-10, -10); g.closePath(); g.stroke(); g.fill(); g.restore();
   }

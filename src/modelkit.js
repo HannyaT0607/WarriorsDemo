@@ -51,10 +51,10 @@ export function canvasTex(w, h, draw, rep) {
   if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); }
   return t;
 }
-// 邊緣光：讓角色在紫暗背景裡跳出來（蛇魔式的強輪廓）
+// 邊緣光：只留一點天光勾邊，避免塑膠感
 export function rim(mat, color = '#ffb27a', power = 3, gain = 0.9) {
   mat.onBeforeCompile = (s) => {
-    s.uniforms.rimC = { value: new THREE.Color(color).multiplyScalar(gain) };
+    s.uniforms.rimC = { value: new THREE.Color(color).lerp(new THREE.Color('#d8c8b0'), 0.6).multiplyScalar(gain * 0.28) };
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rimC;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\nfloat rimF=pow(1.-saturate(dot(normalize(normal),normalize(vViewPosition))),${power.toFixed(1)});totalEmissiveRadiance+=rimC*rimF*(.35+.65*saturate(normal.y+.35));`);
   };
