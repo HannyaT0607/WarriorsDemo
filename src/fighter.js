@@ -36,6 +36,7 @@ export class Fighter {
     const I = this.game.input, S = this.char.strings, m = this.move, sp = this.state;
     if (sp === 'dodge' && this.t < 0.26) return;
     if (m?.invincible) return;
+    if (!S.normal.length && I.take('attack', 'charge', 'musou', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6')) return this.game.hud.toast('這個角色的招式還沒設定'); // 只有模型與站姿的角色
     const free = !m, can = (f) => free || this.t >= f;
     if (this.grounded) {
       if (S.musou && I.peek('musou') && can(m?.dodge ?? 0)) { I.take('musou'); if (this.musou >= 60 || this.game.opt.infMusou) return this.start(S.musou[0]); this.game.hud.toast('無雙量表不足'); }

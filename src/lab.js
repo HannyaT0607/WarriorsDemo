@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const SL = [['speed', '動作速度', 0.4, 2], ['range', '判定範圍', 0.5, 2], ['dmg', '傷害', 0, 3], ['stop', '頓幀', 0, 3], ['kb', '擊退', 0, 3], ['up', '浮空', 0, 2]];
 export class Lab {
   constructor(game) {
-    this.g = game; this.el = document.getElementById('lab'); this.boxes = []; this.sel = 'N1'; this.follow = true; const M = game.char.moves;
+    this.g = game; this.el = document.getElementById('lab'); this.boxes = []; this.sel = null; this.follow = true; const M = game.char.moves;
     this.el.innerHTML = `<h2>動作實驗室</h2><div class="r" style="margin-top:8px"><button data-a="pause">暫停 P</button><button data-a="step">逐格 O</button>${[1, 0.5, 0.25, 0.1].map((v) => `<button data-v="${v}" class="${v === 1 ? 'on' : ''}">${v}×</button>`).join('')}</div>
     <h3>招式（點擊直接施放）</h3><div class="g">${Object.keys(M).map((k) => `<button data-m="${k}">${k}</button>`).join('')}</div>
     <h3 id="lN"></h3><div class="tl" id="lT"></div><div class="leg"><span><b style="background:#e5484d"></b>攻擊判定</span><span><b style="background:#4aa564"></b>可接招</span><span><b style="background:#3f86d8"></b>可閃避</span></div><dl id="lD"></dl>
@@ -15,18 +15,19 @@ export class Lab {
     this.el.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
       if (d.m) { this.select(d.m); this.play(d.m); } if (d.v) { game.opt.speed = +d.v; all('[data-v]').forEach((x) => x.classList.toggle('on', x === b)); }
-      if (d.a === 'pause') this.pause(); if (d.a === 'step') this.stepOne(); if (d.a === 'reset') { const t = M[this.sel].tune; for (const k in t) t[k] = 1; this.select(this.sel); }
+      if (d.a === 'pause') this.pause(); if (d.a === 'step') this.stepOne(); if (d.a === 'reset') { const t = M[this.sel]?.tune || {}; for (const k in t) t[k] = 1; this.select(this.sel); }
       if (d.a === 'export') this.export(); b.blur();
     });
-    this.el.addEventListener('input', (e) => { const d = e.target.dataset; if (d.s) { M[this.sel].tune[d.s] = +e.target.value; e.target.nextElementSibling.textContent = (+e.target.value).toFixed(2); this.stats(); } if (d.o) { game.opt[d.o] = e.target.checked; } if ('n' in d) { game.crowd.setCount(+e.target.value); e.target.nextElementSibling.textContent = e.target.value; } });
-    this.mat = new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.32, depthWrite: false, side: 2 }); this.line = new THREE.LineBasicMaterial({ color: '#ffd0b0' }); this.select('N1');
+    this.el.addEventListener('input', (e) => { const d = e.target.dataset; if (d.s) { if (this.sel) M[this.sel].tune[d.s] = +e.target.value; e.target.nextElementSibling.textContent = (+e.target.value).toFixed(2); this.stats(); } if (d.o) { game.opt[d.o] = e.target.checked; } if ('n' in d) { game.crowd.setCount(+e.target.value); e.target.nextElementSibling.textContent = e.target.value; } });
+    this.mat = new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.32, depthWrite: false, side: 2 }); this.line = new THREE.LineBasicMaterial({ color: '#ffd0b0' }); this.select(Object.keys(M)[0]);
   }
   toggle() { this.el.hidden = !this.el.hidden; if (!this.el.hidden) { document.exitPointerLock?.(); const n = this.q('[data-n]'); n.value = this.g.crowd.count; n.nextElementSibling.textContent = this.g.crowd.count; } }
   pause() { this.g.opt.paused = !this.g.opt.paused; this.q('[data-a=pause]').classList.toggle('on', this.g.opt.paused); }
   stepOne() { if (!this.g.opt.paused) this.pause(); this.g.stepReq = 1; }
   play(id) { const f = this.g.fighter, m = f.char.moves[id]; this.rep = id; if (m.air) { f.y = Math.max(f.y, 1.8); f.grounded = false; f.air = 0; } else { f.y = 0; f.grounded = true; } f.n = f.char.strings.normal.indexOf(id) + 1; f.start(id); }
-  select(id) { this.sel = id; const m = this.g.char.moves[id]; this.all('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === id)); this.q('#lN').textContent = `${id}　${m.name}（${m.input}）`; for (const [k] of SL) { const i = this.q(`[data-s=${k}]`); i.value = m.tune[k]; i.nextElementSibling.textContent = m.tune[k].toFixed(2); } this.stats(); }
+  select(id) { this.sel = id; if (!id) { this.q('#lN').textContent = '這個角色還沒有招式'; return; } const m = this.g.char.moves[id]; this.all('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === id)); this.q('#lN').textContent = `${id}　${m.name}（${m.input}）`; for (const [k] of SL) { const i = this.q(`[data-s=${k}]`); i.value = m.tune[k]; i.nextElementSibling.textContent = m.tune[k].toFixed(2); } this.stats(); }
   stats() {
+    if (!this.sel) return;
     const m = this.g.char.moves[this.sel], u = m.tune, P = (v) => (100 * v) / m.total, h = m.hits, a = h.length ? h[0].f[0] : 0, z = h.length ? Math.max(...h.map((x) => x.f[1])) : 0;
     this.q('#lT').innerHTML = h.map((x) => `<i style="left:${P(x.f[0])}%;width:${P(x.f[1] - x.f[0])}%"></i>`).join('') + (m.chain < m.total ? `<i class="ch" style="left:${P(m.chain)}%;right:0"></i>` : '') + (m.dodge < m.total ? `<i class="dg" style="left:${P(m.dodge)}%;right:0"></i>` : '') + '<u></u>';
     const fr = (v) => Math.round(v / u.speed), n = h.reduce((s, x) => s + (x.every ? Math.ceil((x.f[1] - x.f[0]) / x.every) : 1), 0), dm = h.reduce((s, x) => s + x.dmg * (x.every ? Math.ceil((x.f[1] - x.f[0]) / x.every) : 1), 0) * u.dmg;

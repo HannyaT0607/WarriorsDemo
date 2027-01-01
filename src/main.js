@@ -96,6 +96,7 @@ function portrait() { // 頭像直接拍模型
 }
 
 // ── 標題畫面與選項
+$('roster').innerHTML = '角色 ' + Object.values(roster).map((c) => `<a href="?char=${c.id}"${c === g.char ? ' aria-current="true"' : ''}>${c.name}</a>`).join('');
 if (matchMedia('(prefers-reduced-motion:reduce)').matches) $('oF').checked = false;
 $('oN').oninput = (e) => { $('oNo').textContent = e.target.value; g.crowd.setCount(+e.target.value); }; $('oS').oninput = (e) => (g.input.sens = +e.target.value); $('oV').oninput = (e) => g.audio.setVol(+e.target.value); $('oQ').onchange = (e) => { auto = e.target.value === 'auto'; quality = auto ? 1.25 : +e.target.value; dyn = 1; resize(); };
 g.start = () => { g.audio.init(); g.audio.play('gong'); const first = !g.begun; g.begun = true; g.started = g.input.enabled = true; $('title').hidden = true; $('hud').hidden = false; canvas.focus(); g.input.lock(canvas); if (first) g.voice.say('start'); };
