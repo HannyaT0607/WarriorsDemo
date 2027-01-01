@@ -1,7 +1,7 @@
 // 玄戈的外觀（畫風基準）。骨頭局部座標：四肢沿 -Y 延伸、軀幹 +Z 為正面、+X 為角色左手邊。
 import * as THREE from 'three';
 import { loft, box, ball, cone, cyl, ring, at, merge, Parts, Skin, canvasTex, setDetail, rim, deform, weldNormals, surf, wire, scroll, edge, shell, lames, beast, beastEyes, blade, smoothstep } from '../../src/modelkit.js';
-import { paintMaterials } from '../../src/look.js';
+import { paintMaterials, hairTex, weaveOver } from '../../src/look.js';
 import { Cloth } from '../../src/cloth.js';
 import { buildHead, fitY, setHeadDetail } from './head.js';
 
@@ -26,7 +26,7 @@ function materials() {
     leather: S({ color: '#3d231c', roughness: 0.55, bumpMap: grain, bumpScale: 0.9, side: 2 }),
     skin: S({ color: '#ecb994', roughness: 0.52, side: 2 }, ['#ff9d70', 3, 0.42]), face: S({ roughness: 0.5 }, ['#ff9d70', 3, 0.42]),
     lash: new THREE.MeshStandardMaterial({ color: '#0d0a12', roughness: 0.6, side: 2 }),
-    hair: S({ map: strand, bumpMap: strandB, bumpScale: 0.8, roughness: 0.36, metalness: 0.08, side: 2 }, ['#8fa2ff', 4, 0.3]),
+    hair: S({ map: hairTex('#0e101c', '#333c5e', '#8ba0c8'), roughness: 0.55, side: 2 }, ['#8fa2ff', 4, 0.3]),
     glow: new THREE.MeshBasicMaterial({ color: '#8ff0ff' }), weave,
   };
 }
@@ -58,7 +58,7 @@ export function buildModel(rig, scene, detail = 1) {
   }
   const cy = k.hipY + k.waist + k.chest, TOR = [[cy + 0.3, 0.068, 0.066, 0, -0.004], [cy + 0.28, 0.095, 0.08, 0, -0.004], [cy + 0.25, 0.15, 0.1], [cy + 0.18, 0.195, 0.125, 0, 0.004], [cy + 0.08, 0.185, 0.135, 0, 0.008], [cy - 0.04, 0.158, 0.118], [cy - 0.13, 0.15, 0.112], [cy - 0.25, 0.165, 0.122], [cy - 0.36, 0.16, 0.125], [cy - 0.42, 0.08, 0.09]];
   K.add(M.cloth, slim('chest', loft(dense(TOR, 40), Math.round(30 * Math.max(0.5, detail)))), (v) => (v.y > cy - 0.05 ? ['waist', 'chest', smoothstep(cy - 0.05, cy + 0.06, v.y)] : ['pelvis', 'waist', smoothstep(cy - 0.3, cy - 0.12, v.y)]));
-  const ny = cy + k.neck; K.add(M.skin, loft([[ny + 0.06, 0.05, 0.05, 0, -0.012], [ny + 0.02, 0.047, 0.05, 0, -0.012], [ny - 0.03, 0.049, 0.053, 0, -0.01], [ny - 0.09, 0.062, 0.062, 0, -0.006]], 22, 0, 360, false), (v) => ['chest', 'head', smoothstep(ny - 0.06, ny + 0.03, v.y)]);
+  const ny = cy + k.neck; K.add(M.skin, loft([[ny + 0.06, 0.04, 0.046, 0, -0.014], [ny + 0.02, 0.041, 0.047, 0, -0.014], [ny - 0.03, 0.049, 0.053, 0, -0.01], [ny - 0.09, 0.062, 0.062, 0, -0.006]], 22, 0, 360, false), (v) => ['chest', 'head', smoothstep(ny - 0.06, ny + 0.03, v.y)]);
 
   // ═════════ 胸甲
   const CH = [[0.292, 0.1, 0.088], [0.262, 0.158, 0.113], [0.22, 0.196, 0.132, 0, 0.004], [0.15, 0.206, 0.15, 0, 0.01], [0.07, 0.196, 0.152, 0, 0.012], [0, 0.176, 0.138, 0, 0.006], [-0.055, 0.166, 0.128]];
@@ -137,7 +137,7 @@ export function buildModel(rig, scene, detail = 1) {
   parts.build(b); K.build(); b.weapon.scale.setScalar(1.1); b.head.scale.setScalar(HEAD);
 
   // ═════════ 布料
-  const emb = (d, w = 1024, h = 1536) => canvasTex(w, h, d);
+  const emb = (d, w = 1024, h = 1536) => canvasTex(w, h, (g, a, b) => { d(g, a, b); weaveOver(g, a, b, 0.75, 2); });
   const cape = rim(new THREE.MeshStandardMaterial({ map: emb(paintCape), bumpMap: M.weave, bumpScale: 0.4, roughness: 0.68, side: 2 }), '#ff8a5a', 3, 0.4), robe = rim(new THREE.MeshStandardMaterial({ map: emb((g, w, h) => paintRobe(g, w, h, '#1d2650', '#6f8fdc'), 512, 768), bumpMap: M.weave, bumpScale: 0.4, roughness: 0.72, side: 2 }), '#8fa4ff', 3, 0.35), rib = rim(new THREE.MeshStandardMaterial({ map: emb((g, w, h) => { g.fillStyle = '#b81a24'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e8b458'; g.lineWidth = 8; g.strokeRect(5, -10, w - 10, h + 4); for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(w / 2, 40 + i * 70, 9, 0, 7); g.stroke(); } }, 64, 512), roughness: 0.55, side: 2 }), '#ff8a5a', 3, 0.4);
   const boneOf = (q) => Object.keys(b).find((n) => b[n] === q), T = [
     new Cloth(scene, { cols: 13, rows: 17, len: 1.17, pins: [[0.215, 0.268, 0.0], [-0.215, 0.268, 0.0]], back: 0.155, width: (r) => 1.25 + r * 1.75, bone: b.chest, mat: cape, pad: 0.075, behind: 0.02 }),

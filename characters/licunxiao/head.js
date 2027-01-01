@@ -1,6 +1,7 @@
 // 李存孝的頭部：由玄戈的雕塑流程改出，骨相較硬、怒眉壓眼、左眼染血。
 // 解析式雕塑（不是貼圖硬畫），五官起伏都由 relief() 決定。
 import * as THREE from 'three';
+import { paintFace, paintEye } from '../../src/facepaint.js';
 import { loft, ball, cone, cyl, ring, at, wire, merge, weldNormals, canvasTex, edge, scroll, smoothstep } from '../../src/modelkit.js';
 
 // y, 半寬, 前緣 z, 後緣 z
@@ -44,29 +45,28 @@ const lidPt = (s, u, f, o = 0.0044, dy = 0) => { const x = u * 0.0191, b = 0.004
 
 // ── 五官比例校正：雕塑完成後，用一條平滑曲線重新分配垂直比例（調臉長、額高只動這裡）
 //   [雕塑時的 y, 最終 y]。目標：眉→鼻底＝鼻底→下巴，頭高寬比約 1.5
-const PROP = [[-0.12, -0.093], [-0.003, 0.0238], [0.03, 0.0432], [0.057, 0.0582], [0.0685, 0.0675], [0.0935, 0.0893], [0.1275, 0.1262], [0.15, 0.148], [0.2, 0.1935], [0.267, 0.2545], [0.45, 0.4375]];
+const PROP = [[-0.12, -0.101], [-0.003, 0.0158], [0.03, 0.0378], [0.057, 0.0552], [0.0685, 0.0652], [0.0935, 0.0882], [0.1275, 0.1258], [0.15, 0.1468], [0.2, 0.1895], [0.267, 0.2475], [0.45, 0.4305]];
+//   臉寬倍率：[雕塑時的 y, 倍率]，下半臉收窄讓輪廓成鵝蛋形
+const WIDE = [[-0.01, 0.9], [0.03, 0.9], [0.055, 0.88], [0.08, 0.875], [0.11, 0.91], [0.14, 0.935], [0.2, 0.94], [0.3, 0.95]];
+export const fitX = (y) => { if (y <= WIDE[0][0]) return WIDE[0][1]; for (let i = 1; i < WIDE.length; i++) if (y < WIDE[i][0]) return WIDE[i - 1][1] + (WIDE[i][1] - WIDE[i - 1][1]) * smoothstep(WIDE[i - 1][0], WIDE[i][0], y); return WIDE.at(-1)[1]; };
 const slope = PROP.map((_, i) => { if (!i || i === PROP.length - 1) return 1; const a = (PROP[i][1] - PROP[i - 1][1]) / (PROP[i][0] - PROP[i - 1][0]), b = (PROP[i + 1][1] - PROP[i][1]) / (PROP[i + 1][0] - PROP[i][0]); return (2 * a * b) / (a + b); });
 export function fitY(y) {
   const n = PROP.length; if (y <= PROP[0][0]) return y + PROP[0][1] - PROP[0][0]; if (y >= PROP[n - 1][0]) return y + PROP[n - 1][1] - PROP[n - 1][0];
   let i = 0; while (y > PROP[i + 1][0]) i++; const [x0, y0] = PROP[i], [x1, y1] = PROP[i + 1], h = x1 - x0, t = (y - x0) / h, u = t * t, w = u * t;
   return (2 * w - 3 * u + 1) * y0 + (w - 2 * u + t) * h * slope[i] + (3 * u - 2 * w) * y1 + (w - u) * h * slope[i + 1];
 }
-function fit(g) { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const y = p.getY(i), d = (fitY(y + 1e-4) - fitY(y - 1e-4)) / 2e-4, a = n.getX(i), b = n.getY(i) / d, c = n.getZ(i), l = Math.hypot(a, b, c) || 1; p.setY(i, fitY(y)); n.setXYZ(i, a / l, b / l, c / l); } return g; }
+function fit(g) { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const y = p.getY(i), d = (fitY(y + 1e-4) - fitY(y - 1e-4)) / 2e-4, sx = fitX(y), a = n.getX(i) / sx, b = n.getY(i) / d, c = n.getZ(i), l = Math.hypot(a, b, c) || 1; p.setX(i, p.getX(i) * sx); p.setY(i, fitY(y)); n.setXYZ(i, a / l, b / l, c / l); } return g; }
 
 export function buildHead(parts, M) {
   const P = { add: (b, m, ...g) => parts.add(b, m, ...g.map(fit)) };
   const Z = new THREE.Vector3(0, 0, 1), us = [-1, -0.7, -0.35, 0, 0.35, 0.7, 1];
-  M.face.map = canvasTex(1024, 1024, paintFace); M.eye = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => paintEye(g, w, h, 0)), roughness: 0.12 }); const re = canvasTex(256, 256, (g, w, h) => paintEye(g, w, h, 1)); M.eyeR = new THREE.MeshStandardMaterial({ map: re, emissive: '#ff2a1a', emissiveMap: re, emissiveIntensity: 1.1, roughness: 0.2 });
+  M.face.map = canvasTex(1024, 1024, (g, w, h) => paintFace(g, w, h, FACE)); M.eye = eyeMat({ iris: ['#120a07', '#3a2416', '#7c5230'], r: 46 }); M.eyeR = eyeMat({ iris: ['#3a0204', '#c8140c', '#ff7a3a'], r: 46, white: '#4a0c0c', glow: 1 }); M.eyeR.emissive.set('#ff5a3a'); M.eyeR.emissiveMap = M.eyeR.map; M.eyeR.emissiveIntensity = 0.75;
   P.add('head', M.face, skull()); P.add('head', M.eye, eye(-1)); P.add('head', M.eyeR, eye(1)); // 左眼（+X）染血
   for (const s of [-1, 1]) {
     // 睫毛線（外眼角上挑）、下眼線、雙眼皮、眉
     P.add('head', M.lash, wire([...us.map((u) => lidPt(s, u, lidU, 0.0046, 0.0004)), lidPt(s, 1.2, lidU, 0.0032, 0.0018)], 1, 1, { flat: 0.6, out: Z, sides: 6, seg: 26, ease: (t) => 0.0005 + 0.0015 * Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.86) ** 0.8 * (t > 0.86 ? (1 - t) * 6 + 0.12 : 1) }));
     P.add('head', M.lash, wire(us.map((u) => lidPt(s, u, lidL, 0.0036, -0.0002)), 0.0002, 0.0006, { flat: 0.5, out: Z, sides: 4, seg: 18 }));
     P.add('head', M.skin, wire(us.map((u) => lidPt(s, u * 1.05, lidU, 0.0033, 0.0031)), 0.0009, 0.0009, { flat: 0.7, out: Z, sides: 8, seg: 28, ease: (t) => 0.0003 + 0.0018 * Math.sin(t * Math.PI) }));
-    // 怒眉：眉頭壓低、中段厚、眉尾上挑，外加幾撮逆生的眉毛
-    const bp = [[0.0095, 0.1402], [0.018, 0.1438], [0.03, 0.1502], [0.043, 0.1558], [0.0575, 0.1562]].map(([x, y]) => onFace(s * x, y, 0.0017));
-    P.add('head', M.lash, wire(bp, 1, 1, { flat: 0.5, out: Z, sides: 7, seg: 26, ease: (t) => 0.0005 + 0.0027 * Math.sin(Math.pow(t, 0.5) * Math.PI) ** 0.75 * (1 - t * 0.35) + (t < 0.12 ? 0.0011 * (t / 0.12) : 0.0011 * (1 - t)) }));
-    for (let i = 0; i < 9; i++) { const x = 0.011 + i * 0.0048, y = 0.1412 + (x - 0.0095) * 0.34; P.add('head', M.lash, wire([onFace(s * x, y, 0.0016), onFace(s * (x + 0.003), y + 0.0055, 0.003)], 0.0011, 0.0002, { sides: 4, seg: 3, out: Z })); }
     // 耳
     P.add('head', M.skin, wire([[s * 0.074, 0.095, 0.002], [s * 0.081, 0.108, -0.01], [s * 0.086, 0.132, -0.016], [s * 0.082, 0.146, -0.006], [s * 0.076, 0.138, 0.006], [s * 0.075, 0.116, 0.004]], 0.005, 0.004), at(ball(0.012, 8, 6), s * 0.076, 0.12, -0.004, 0, 0, 0, 0.5, 1.7, 1));
   }
@@ -95,7 +95,6 @@ export function buildHead(parts, M) {
   P.add('head', M.hair, W(at(ball(0.034, 12, 10), 0, 0.05, 0, 0, 0, 0, 1, 0.8, 1)));
   // 馬尾根部：先往上炸開再往後倒
   for (let i = 0; i < 16; i++) { const a = i * 0.393 + RND(i) * 0.3, r = 0.016, l = 0.1 + Math.abs(RND(i + 4)) * 0.06; P.add('head', M.hair, wire([[Math.cos(a) * r, 0.318, -0.104 + Math.sin(a) * r], [Math.cos(a) * r * 2.3, 0.33 + l * 0.34, -0.14 + Math.sin(a) * r * 1.6], [Math.cos(a) * r * 3.3, 0.326 + l * 0.3, -0.175 + Math.sin(a) * r * 2 - l * 0.35], [Math.cos(a) * r * 3.9, 0.3 - l * 0.3, -0.2 + Math.sin(a) * r * 1.6 - l * 0.6]], 1, 1, { sides: 7, seg: 16, flat: 0.45, ease: (t) => 0.0135 * (0.7 + 0.5 * Math.sin(t * 3)) * (1 - t * 0.86) })); }
-  for (let i = 0; i < 12; i++) { const s = i % 2 ? 1 : -1, a = s * (62 + i * 9), y = 0.215 - i * 0.004; P.add('head', M.hair, wire([scalp(a, y, 0.008), scalp(a * 1.06, y + 0.012, 0.022 + Math.abs(RND(i)) * 0.012), scalp(a * 1.14, y + 0.004, 0.05 + Math.abs(RND(i + 2)) * 0.03)], 0.0026, 0.0003, { sides: 4, seg: 9 })); } // 毛躁碎髮
 }
 const deformRed = (g) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getX(i), p.getZ(i)), d = 1 + Math.sin(a * 9 + p.getY(i) * 60) * 0.045; p.setX(i, p.getX(i) * d); p.setZ(i, p.getZ(i) * d); } return weldNormals(g); };
 function paintBand(g, w, h) {
@@ -103,28 +102,16 @@ function paintBand(g, w, h) {
   g.fillStyle = '#17131a'; g.fillRect(0, h * 0.24, w, h * 0.52); g.strokeStyle = '#c9973f'; g.lineWidth = 4; g.strokeRect(-9, h * 0.24, w + 18, h * 0.52); g.lineWidth = 5; for (let x = 0; x < 16; x++) { const X = x * 64 + 32, Y = h / 2; g.beginPath(); for (let k = 0; k <= 22; k++) { const t = k / 22, a = t * 8.5, r = 17 * (1 - t * 0.8); g.lineTo(X + Math.cos(a) * r, Y + Math.sin(a) * r * 0.85); } g.stroke(); g.beginPath(); g.moveTo(X + 17, Y); g.quadraticCurveTo(X + 32, Y - 22, X + 47, Y); g.stroke(); }
   g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 26; i++) { const x = (i * 211.7) % w, d = 4 + (i * 7.3) % 11; g.beginPath(); g.moveTo(x - 9, i % 2 ? 0 : h); g.lineTo(x + 2, i % 2 ? d : h - d); g.lineTo(x + 12, i % 2 ? 0 : h); g.fill(); } g.globalCompositeOperation = 'source-over';
 }
-function paintEye(g, w, h, red) {
-  const R = 46, l0 = g.createRadialGradient(w / 2, h / 2, w * 0.2, w / 2, h / 2, w * 0.5); l0.addColorStop(0, red ? '#4a0808' : '#e4ddd6'); l0.addColorStop(1, red ? '#1a0304' : '#b88a80'); g.fillStyle = l0; g.fillRect(0, 0, w, h);
-  g.save(); g.translate(w / 2, h / 2 + 3); let l = g.createRadialGradient(0, 0, 8, 0, 0, R); (red ? [[0, '#ffd0a0'], [0.3, '#ff3a20'], [0.75, '#c00d0d'], [1, 'rgba(50,0,0,0)']] : [[0, '#8a6a4a'], [0.5, '#5c4230'], [0.85, '#2c1d16'], [0.96, '#140c0a'], [1, 'rgba(20,12,10,0)']]).forEach((c) => l.addColorStop(...c)); g.fillStyle = l; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
-  for (let i = 0; i < 70; i++) { const a = i * 0.0898; g.strokeStyle = i % 2 ? (red ? 'rgba(255,170,90,.3)' : 'rgba(190,150,110,.25)') : 'rgba(20,4,2,.35)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(Math.cos(a) * 15, Math.sin(a) * 15); g.lineTo(Math.cos(a) * 36, Math.sin(a) * 36); g.stroke(); }
-  g.fillStyle = '#050203'; g.beginPath(); g.arc(0, 0, red ? 11 : 17, 0, 7); g.fill(); if (!red) { g.fillStyle = '#fff'; g.beginPath(); g.arc(-12, -12, 6, 0, 7); g.fill(); } g.restore();
-  l = g.createLinearGradient(0, h * 0.3, 0, h * 0.5); l.addColorStop(0, 'rgba(20,6,8,.8)'); l.addColorStop(1, 'rgba(20,6,8,0)'); g.fillStyle = l; g.fillRect(0, 0, w, h);
-}
-function paintFace(g, w, h) {
-  const X = (x) => w * (0.5 + x / 0.2), Y = (y) => h - ((y + 0.01) / 0.29) * h, dab = (x, y, rx, ry, c, rot = 0) => { g.save(); g.translate(X(x), Y(y)); g.rotate(rot); g.scale(rx, ry); const l = g.createRadialGradient(0, 0, 0, 0, 0, 1); l.addColorStop(0, `rgba(${c})`); l.addColorStop(1, `rgba(${c.split(',').slice(0, 3)},0)`); g.fillStyle = l; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); };
-  g.fillStyle = '#d9a683'; g.fillRect(0, 0, w, h);
-  for (const s of [-1, 1]) {
-    dab(s * 0.08, 0.09, 170, 400, '190,112,92,.38'); dab(s * 0.045, 0.098, 110, 70, '170,84,70,.26'); dab(s * EX, EY + 0.0065, 128, 60, '120,56,52,.5'); dab(s * (EX + 0.012), EY + 0.004, 70, 40, '110,44,44,.4'); dab(s * EX, EY - 0.012, 90, 26, '206,120,104,.35'); dab(s * 0.013, 0.132, 34, 46, '150,76,62,.34'); dab(s * 0.0125, 0.0935, 26, 22, '150,64,52,.45'); dab(s * 0.0062, 0.0895, 15, 9, '70,20,20,.75');
-    dab(s * 0.03, 0.134, 130, 40, '70,30,30,.5'); dab(s * 0.05, 0.078, 90, 120, '96,54,46,.34'); // 眼窩與面頰的陰影
-  }
-  dab(0, 0.045, 120, 34, '160,84,68,.32'); dab(0, 0.0, 420, 70, '130,66,58,.6'); dab(0, 0.18, 240, 90, '255,214,180,.4'); dab(0, 0.112, 16, 110, '255,222,196,.5'); dab(0, 0.0965, 18, 16, '255,230,210,.55');
-  // 唇
-  const L = (y, k) => [-0.0205, -0.012, -0.0035, 0, 0.0035, 0.012, 0.0205].map((x, i) => [X(x), Y(y + k[i])]), path = (a) => { g.moveTo(...a[0]); for (let i = 1; i < a.length - 1; i++) g.quadraticCurveTo(...a[i], (a[i][0] + a[i + 1][0]) / 2, (a[i][1] + a[i + 1][1]) / 2); g.lineTo(...a.at(-1)); };
-  g.fillStyle = '#9a5148'; g.beginPath(); path(L(0.0682, [0, 0.0048, 0.0072, 0.0058, 0.0072, 0.0048, 0])); path(L(0.0682, [0, -0.006, -0.0088, -0.0092, -0.0088, -0.006, 0]).reverse()); g.fill(); dab(0, 0.0632, 46, 13, '240,150,138,.6');
-  g.strokeStyle = '#4f1a1e'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); path(L(0.0682, [0.0006, -0.0002, 0.0004, -0.0006, 0.0004, -0.0002, 0.0006])); g.stroke();
-  // 左眼血污：眼周暗紅、向外噴濺、沿臉頰流下
-  const q = (i) => { const v = Math.sin(i * 91.7) * 43758.5; return v - Math.floor(v); }; for (const [x, y, a, b, c] of [[EX, EY, 92, 60, '60,2,4,.95'], [EX + 0.008, EY + 0.008, 130, 74, '112,8,8,.8'], [EX + 0.014, EY - 0.01, 120, 90, '120,10,10,.62'], [EX + 0.02, EY - 0.03, 80, 120, '110,8,8,.4']]) dab(x, y, a, b, c);
-  for (let i = 0; i < 9; i++) { const x = EX - 0.012 + (i / 8) * 0.034 + q(i) * 0.004, y0 = EY + 0.002, L1 = 0.018 + q(i + 7) * 0.05; g.strokeStyle = `rgba(${96 + q(i) * 50 | 0},4,6,${0.55 + q(i + 1) * 0.4})`; g.lineCap = 'round'; for (let k = 0; k < 16; k++) { const t = k / 16, px = x + Math.sin(t * 5 + i * 2) * 0.0012 + t * 0.004; g.lineWidth = (2.5 + q(i + 5) * 6) * (1 - t * 0.6) + (k === 15 ? 2 : 0); g.beginPath(); g.moveTo(X(px), Y(y0 - L1 * t)); g.lineTo(X(px + 0.0003), Y(y0 - L1 * (t + 0.07))); g.stroke(); } }
-  for (let i = 0; i < 90; i++) { const a = q(i) * 6.28, d = 0.014 + q(i + 11) ** 2 * 0.05; g.fillStyle = `rgba(${90 + q(i) * 60 | 0},4,6,.8)`; g.beginPath(); g.ellipse(X(EX + 0.006 + Math.cos(a) * d), Y(EY + Math.sin(a) * d * 0.9), 1 + q(i + 2) * 5, 1 + q(i + 4) * 3, a, 0, 7); g.fill(); }
-  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(60,34,30,${q(i) * 0.18})`; g.beginPath(); g.arc(X((q(i + 20) - 0.5) * 0.14), Y(0.03 + q(i + 40) * 0.16), 3 + q(i) * 16, 0, 7); g.fill(); }
-}
+
+const eyeMat = (o) => new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => paintEye(g, w, h, o)), roughness: 0.25, defines: { STANDARD: '', PAINTED: '0.45' } });
+// 剛硬骨相、壓低的怒眉、左眼血污
+const FACE = {
+  EX, EY, skin: '#c58d66', shade: '132,70,46', deep: '66,28,20', light: '250,208,164', blush: '150,60,44', blushA: 0.3, hard: 1.25, fold: 0.3, frown: 0.0022, stubble: 0.8, mouthW: 0.0222, lip: ['#6e322c', '#96503f'], browC: '18,9,8',
+  brow: [[0.0095, 0.1398, 0.0036], [0.02, 0.1432, 0.0044], [0.033, 0.1498, 0.0042], [0.046, 0.1548, 0.003], [0.058, 0.1545, 0.001]],
+  after({ g, X, Y, dab, soft, H }) {
+    for (const s of [-1, 1]) soft([[s * 0.0042, 0.151], [s * 0.0046, 0.146], [s * 0.0062, 0.141]], 0.0026, '70,28,20', 0.75); // 眉間怒紋
+    for (const [x, y, a, b, k] of [[EX, EY, 0.021, 0.0125, 0.95], [EX + 0.006, EY + 0.006, 0.027, 0.014, 0.7], [EX + 0.01, EY - 0.014, 0.022, 0.02, 0.6], [EX + 0.014, EY - 0.036, 0.015, 0.028, 0.45]]) dab(x, y, a, b, '84,8,10', k);
+    for (const [x, L, W, a] of [[-0.007, 0.05, 0.0042, 0.8], [0.004, 0.03, 0.003, 0.7], [0.011, 0.062, 0.0036, 0.75], [0.019, 0.026, 0.0026, 0.6]]) { const q = H(L * 99) * 0.004 - 0.001, x0 = EX + x; soft([[x0, EY - 0.004], [x0 + q, EY - L * 0.4], [x0 + 0.002, EY - L * 0.75], [x0 + 0.003 + q, EY - L]], W, '88,8,10', a * 1.3, 5); dab(x0 + 0.003 + q, EY - L, W * 0.62, W * 0.9, '70,4,8', 0.9); }
+    for (let i = 0; i < 80; i++) { const a = H(i) * 6.28, d = 0.014 + H(i + 11) ** 2 * 0.05; g.fillStyle = `rgba(${84 + H(i) * 50 | 0},4,6,.85)`; g.beginPath(); g.ellipse(X(EX + 0.006 + Math.cos(a) * d), Y(EY + Math.sin(a) * d * 0.9), 1 + H(i + 2) * 4.5, 1 + H(i + 4) * 3, a, 0, 7); g.fill(); }
+  },
+};
