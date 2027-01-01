@@ -16,20 +16,20 @@ export class Fighter {
     this.pose = sk.basePose(); this.snap = sk.basePose(); this.raw = sk.basePose(); this.idleT = 0; this.bt = 1; this.bd = 0.1;
     this.state = 'idle'; this.move = null; this.t = 0; this.runT = 0; this.phase = 0; this.n = 0; this.idleT = 0;
     this.hp = char.stats.hp; this.musou = char.stats.musou; this.stk = { x: 0, z: 0 }; this.air = 0; this.last = '';
-    for (const id in char.moves) { const m = char.moves[id]; m.id = id; m.clip = sk.compile(m.keys); m.hits ||= []; m.fx ||= []; m.tune = { speed: 1, range: 1, dmg: 1, stop: 1, kb: 1, up: 1 }; }
+    for (const id in char.moves) { const m = char.moves[id]; m.id = id; m.clip = sk.compile(m.keys); m.hits ||= []; m.fx ||= []; m.view = m.hits.concat((m.throws || []).map((t) => { const b = char.brews[t.brew === 'load' || t.brew === 'any' ? 'fire' : t.brew || 'n'].hit, f = t.f + Math.round((t.T || 0.34) * 60); return { ...b, f: [f, f + 3] }; })); m.tune = { speed: 1, range: 1, dmg: 1, stop: 1, kb: 1, up: 1 }; }
   }
   blend(d) { this.snap.set(this.pose); this.bt = 0; this.bd = d; }
   start(id, turn = true) {
-    const m = this.char.moves[id], g = this.game;
-    this.blend(m.loop && this.move === m ? 0.001 : m.air ? 0.07 : 0.085); this.move = m; this.state = 'move'; this.t = 0; this.mash = 0; this.fired = new Set(); this.live = new Map(); this.runT = 0;
+    let m = this.char.moves[id]; const g = this.game; if (m.needLoad && !this.load) m = this.char.moves[(id = m.fail)]; // 沒灌注就改播失敗動作
+    this.hideFlask = false; this.brewing = null; this.blend(m.loop && this.move === m ? 0.001 : m.air ? 0.07 : 0.085); this.move = m; this.state = 'move'; this.t = 0; this.mash = 0; this.fired = new Set(); this.live = new Map(); this.runT = 0;
     if (turn && this.stick && !m.loop) this.yaw = Math.atan2(this.stick.x, this.stick.z);
     this.vel.set(0, 0, 0); if (m.freeze) g.freeze = m.total / 60; if (m.air) { this.vy = m.dive ? 4.5 : Math.max(this.vy, 3.2); this.air++; }
     this.last = id; g.hud?.move(m); g.voice?.say(id); g.lab?.onMove(m);
   }
-  end(s = 'idle') { this.blend(0.12); this.state = s; this.move = null; this.n = 0; }
+  end(s = 'idle') { this.hideFlask = false; this.brewing = null; this.blend(0.12); this.state = s; this.move = null; this.n = 0; }
   jump() { this.blend(0.08); this.state = 'air'; this.move = null; this.n = 0; this.grounded = false; this.vy = this.char.stats.jump; this.air = 0; this.game.audio.play('jump'); this.game.particles.dust(this.pos, 4, 1); }
   dodge() {
-    this.blend(0.05); this.state = 'dodge'; this.move = null; this.n = 0; this.t = 0;
+    this.hideFlask = false; this.brewing = null; this.blend(0.05); this.state = 'dodge'; this.move = null; this.n = 0; this.t = 0;
     const s = this.stick; this.dodgeYaw = s ? Math.atan2(s.x, s.z) : this.yaw + Math.PI; if (s) this.yaw = this.dodgeYaw; this.dodgeBack = !s;
     this.game.audio.play('dodge'); this.game.particles.dust(this.pos, 6, 1.4);
   }
@@ -60,6 +60,8 @@ export class Fighter {
       const a = I.take('attack', 'charge'); if (a === 'charge' && S.airCharge) return this.start(S.airCharge); if (a && S.air && this.air < 2) return this.start(S.air);
     }
   }
+  // 灌注：同屬性疊濃度（最多三層），不同屬性直接換掉
+  infuse(k) { const L = this.load; this.load = L && L.k === k ? { k, lv: Math.min(3, L.lv + 1) } : { k, lv: 1 }; this.brewing = null; this.game.hud.brew(this.load); this.game.audio.play('charge'); }
   isNormal(m) { return this.char.strings.normal.includes(m.id); }
 
   update(dt) {
@@ -129,6 +131,9 @@ export class Fighter {
     m.fx.forEach((e, i) => once(`fx${i}@${e.f}`, e.f, () => g.vfx.spawn(e, this)));
     (m.sfx || []).forEach(([f, n], i) => once(`s${i}@${f}`, f, () => g.audio.play(n)));
     (m.cam || []).forEach(([f, k], i) => once(`c${i}@${f}`, f, () => g.cam.shake(k)));
+    (m.throws || []).forEach((e, i) => once(`t${i}@${e.f}`, e.f, () => g.shots.throw(e, this, m)));
+    (m.on || []).forEach(([f, fn], i) => once(`o${i}@${f}`, f, () => fn(g.shots, this, m)));
+    if (m.infuse) once(`inf@${m.infuse[0]}`, m.infuse[0], () => this.infuse(m.infuse[1]));
     if (m.impact) once(`i@${m.impact}`, m.impact, () => g.impact());
     m.hits.forEach((h, i) => {
       if (t < h.f[0] || t0 >= h.f[1]) return;

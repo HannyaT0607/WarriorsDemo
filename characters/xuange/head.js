@@ -59,7 +59,7 @@ function fit(g) { const p = g.attributes.position, n = g.attributes.normal; for 
 export function buildHead(parts, M) {
   const P = { add: (b, m, ...g) => parts.add(b, m, ...g.map(fit)) };
   const Z = new THREE.Vector3(0, 0, 1), us = [-1, -0.7, -0.35, 0, 0.35, 0.7, 1];
-  M.face.map = canvasTex(1024, 1024, (g, w, h) => paintFace(g, w, h, FACE)); M.eye = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => paintEye(g, w, h, { iris: ['#0c1c34', '#2c5f8e', '#8cc6dc'], r: 50, white: '#d6cfc9' })), roughness: 0.25, defines: { STANDARD: '', PAINTED: '0.45' } });
+  M.face.map = canvasTex(1536, 1536, (g, w, h) => paintFace(g, w, h, FACE)); M.eye = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => paintEye(g, w, h, { iris: ['#0c1c34', '#2c5f8e', '#8cc6dc'], r: 50, white: '#d6cfc9' })), roughness: 0.25, defines: { STANDARD: '', PAINTED: '0.45' } });
   P.add('head', M.face, skull()); P.add('head', M.eye, eye(1), eye(-1));
   for (const s of [-1, 1]) {
     // 睫毛線（外眼角上挑）、下眼線、雙眼皮、眉

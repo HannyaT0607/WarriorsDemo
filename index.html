@@ -19,6 +19,7 @@
       <div class="nm"><small id="cTitle"></small><b id="cName"></b><i id="cType"></i></div>
       <div class="bar hp"><span id="hp"></span></div>
       <div class="bar mu" id="muBar"><span id="mu"></span><em></em><em></em></div>
+      <div id="brew" hidden></div>
     </div>
   </div>
   <div id="tr"><canvas id="map" width="320" height="320"></canvas><div id="fps" hidden></div><div id="ko"><b id="koN">0</b><small>擊破</small></div></div>
@@ -45,11 +46,12 @@
         <tr><th>直接出 C1–C6</th><td><kbd>1</kbd>–<kbd>6</kbd></td></tr>
         <tr><th>動作實驗室／角色鑑賞</th><td><kbd>Tab</kbd><kbd>V</kbd></td></tr>
         <tr><th>重置／介面</th><td><kbd>R</kbd><kbd>H</kbd></td></tr>
+        <tr><th>小兵數量 −／＋</th><td><kbd>[</kbd><kbd>]</kbd></td></tr>
       </tbody></table>
       <table id="moves"><tbody></tbody></table>
     </div>
     <button id="go" disabled><span id="goT">載入中</span><i id="goB"></i></button>
-    <div class="opt"><span id="roster"></span><label>雜兵 <input id="oN" type="range" min="40" max="400" step="20" value="220"><output id="oNo">220</output></label><label>滑鼠靈敏度 <input id="oS" type="range" min="0.3" max="2.5" step="0.1" value="1"></label><label>音量 <input id="oV" type="range" min="0" max="1" step="0.05" value="0.6"></label><label>畫質 <select id="oQ"><option value="auto" selected>自動</option><option value="2">高</option><option value="1.25">中</option><option value="0.8">低</option></select></label><label><input id="oF" type="checkbox" checked> 衝擊閃光</label></div>
+    <div class="opt"><span id="roster"></span><label>小兵數量 <input id="oN" type="range" min="0" max="300" step="10" value="90"><output id="oNo">90</output></label><label>滑鼠靈敏度 <input id="oS" type="range" min="0.3" max="2.5" step="0.1" value="1"></label><label>音量 <input id="oV" type="range" min="0" max="1" step="0.05" value="0.6"></label><label>畫質 <select id="oQ"><option value="auto" selected>自動</option><option value="2">高</option><option value="1.25">中</option><option value="0.8">低</option></select></label><label><input id="oF" type="checkbox" checked> 衝擊閃光</label></div>
   </div>
 </div>
 <script type="module" src="src/main.js"></script>

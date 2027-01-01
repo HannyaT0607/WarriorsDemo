@@ -16,6 +16,7 @@ import { Audio } from './audio.js';
 import { HUD } from './hud.js';
 import { Lab } from './lab.js';
 import { Voice } from './voice.js';
+import { Shots } from './shots.js';
 
 const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.search), canvas = $('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -29,6 +30,7 @@ const g = (window.game = {
   onHit(n, h, u, m) {
     if (h.stop) g.stop = Math.max(g.stop, (h.stop * u.stop) / 60); g.audio.hit(n, h.dmg > 33 || h.stop >= 5); g.hud.addHits(n); g.cam.shake(Math.min(0.3, 0.05 + n * 0.012));
     const f = g.fighter; if (!m.invincible) f.musou = Math.min(g.char.stats.musou, f.musou + Math.min(9, n * 1.1));
+    if (h.quiet) return; if (g.char.brews) { const L = g.crowd.lastHit; for (let i = 0; i < Math.min(5, L.length); i++) { const e = L[i]; g.particles.hit(e.x, e.y + 1.1 * e.s, e.z, 0, 0, 4); } const o = L.find((e) => e.officer); if (o) g.hud.boss(o); return; } // 藥劑命中只噴火星，不出刀光
     const L = g.crowd.lastHit; for (let i = 0; i < Math.min(m.invincible ? 1 : 2, L.length); i++) { const e = L[(Math.random() * L.length) | 0]; g.vfx.hit(e.x, e.y + 1.1 * e.s, e.z, Math.random() * 6.28, h.dmg > 38 ? 0.62 : 0.42); }
     const o = L.find((e) => e.officer); if (o) g.hud.boss(o);
   },
@@ -39,7 +41,7 @@ document.fonts?.load('900 40px Musou'); document.fonts?.load('40px MusouBrush');
 try { await Promise.race([document.fonts.load('900 40px Musou', '戰魂玄兵破鬼'), new Promise((r) => setTimeout(r, 2500))]); } catch { /* 用系統字體 */ }
 
 g.audio = new Audio(); g.input = new Input(canvas); g.world = new World(scene, renderer); g.particles = new Particles(scene); g.vfx = new VFX(g);
-g.cam = new MusouCam(camera, g.world.col); g.fighter = new Fighter(g.char, g); g.crowd = new Crowd(g); g.hud = new HUD(g); g.lab = new Lab(g); g.voice = new Voice(g);
+g.cam = new MusouCam(camera, g.world.col); g.fighter = new Fighter(g.char, g); g.crowd = new Crowd(g); g.hud = new HUD(g); g.lab = new Lab(g); g.voice = new Voice(g); g.shots = new Shots(g);
 const f = g.fighter;
 // 刀光：直接綁在武器骨頭上
 const smears = ['weapon', 'weapon2'].filter((n) => f.rig.b[n]).map((n) => { const s = createSmear({ color: g.char.trailColor || '#3fa8ff', size: 1, speed: 1.3 }); scene.add(s.group); s.group.traverse((o) => (o.frustumCulled = false)); s.attachWeapon(f.rig.b[n], { base: f.model.base, tip: f.model.tip }); return s; }); let smearOn = true;
@@ -62,7 +64,7 @@ function step(real) {
   let sim = dt; if (g.stop > 0) { g.stop -= dt; sim = dt * 0.06; }
   if (sim > 0) {
     f.update(sim); const frozen = g.freeze > 0; if (frozen) g.freeze -= dt; $('vig').classList.toggle('freeze', frozen);
-    g.crowd.update(frozen ? 0 : sim); g.particles.update(frozen ? sim * 0.1 : sim); g.vfx.update(g.stop > 0 ? dt * 0.35 : dt);
+    g.crowd.update(frozen ? 0 : sim); g.particles.update(frozen ? sim * 0.1 : sim); g.shots.update(frozen ? sim * 0.1 : sim); g.vfx.update(g.stop > 0 ? dt * 0.35 : dt);
     const m = f.move, on = !!m && (m.trail ? f.t >= m.trail[0] && f.t <= m.trail[1] : false); for (const s of smears) { if (on !== smearOn) on ? s.reset() : s.stop(); s.update(sim, camera); } smearOn = on;
     impact.update(dt); g.lab.update();
   }
@@ -74,14 +76,16 @@ g.step = step; g.draw = draw;
 
 g.input.onPress = (a) => {
   if (a === 'lab' && g.started) g.lab.toggle(); if (!g.started) return;
-  if (a === 'view') setView(!g.view); if (a === 'camReset') g.cam.reset(f.yaw); if (a === 'reset') { g.crowd.resetAll(); f.pos.set(0, 0, 0); f.musou = g.char.stats.musou; } if (a === 'hud') $('hud').hidden = !$('hud').hidden; if (a === 'pause') g.lab.pause(); if (a === 'step') g.lab.stepOne();
+  if (a === 'fewer' || a === 'more') g.setTroops(g.crowd.count + (a === 'more' ? 10 : -10), true); if (a === 'view') setView(!g.view); if (a === 'camReset') g.cam.reset(f.yaw); if (a === 'reset') { g.crowd.resetAll(); g.shots.reset(); f.load = null; g.hud.brew(null); f.pos.set(0, 0, 0); f.musou = g.char.stats.musou; } if (a === 'hud') $('hud').hidden = !$('hud').hidden; if (a === 'pause') g.lab.pause(); if (a === 'step') g.lab.stepOne();
 };
 
 function setView(v) { g.view = v; $('hud').style.visibility = v ? 'hidden' : ''; $('vig').hidden = v; g.crowd.setVisible(!v); if (v) { f.move && f.end(); g.cam.openGallery(f); } }
 g.setView = setView;
 // ── 載入：建立特效池並預編譯 shader
 const prog = (p, t) => { $('goB').style.transform = `scaleX(${p})`; if (t) $('goT').textContent = t; };
-$('oN').value = Q.get('n') || 220; $('oNo').textContent = $('oN').value; g.crowd.setCount(+$('oN').value);
+// 小兵數量：標題滑桿、遊戲中 [ ]、動作實驗室三處共用，會記住上次的選擇
+g.setTroops = (n, say) => { n = Math.max(0, Math.min(300, Math.round(n))); g.crowd.setCount(n); $('oN').value = n; $('oNo').textContent = n; try { localStorage.setItem('troops', n); } catch { /* 隱私模式 */ } if (say) g.hud.toast(`小兵數量　${n}`); };
+{ let n = Q.get('n'); if (n === null) try { n = localStorage.getItem('troops'); } catch { /* 隱私模式 */ } n = n === null || n === '' || isNaN(+n) ? 90 : +n; g.crowd.setCount(n); $('oN').value = n; $('oNo').textContent = n; }
 f.update(1 / 60); g.crowd.update(0); g.world.update(0, f.pos); g.cam.update(0.016, g.input, f); draw();
 await g.vfx.preload(g.char, (p) => prog(p * 0.5, '載入特效'));
 if (!Q.has('nowarm')) { await g.vfx.warm(renderer, camera, (p) => prog(0.5 + p * 0.45, '預熱著色器')); impact.trigger({ x: 0.5, y: 0.5 }); drawMask(); composer.render(0); impact.reset(); }
@@ -98,7 +102,7 @@ function portrait() { // 頭像直接拍模型
 // ── 標題畫面與選項
 $('roster').innerHTML = '角色 ' + Object.values(roster).map((c) => `<a href="?char=${c.id}"${c === g.char ? ' aria-current="true"' : ''}>${c.name}</a>`).join('');
 if (matchMedia('(prefers-reduced-motion:reduce)').matches) $('oF').checked = false;
-$('oN').oninput = (e) => { $('oNo').textContent = e.target.value; g.crowd.setCount(+e.target.value); }; $('oS').oninput = (e) => (g.input.sens = +e.target.value); $('oV').oninput = (e) => g.audio.setVol(+e.target.value); $('oQ').onchange = (e) => { auto = e.target.value === 'auto'; quality = auto ? 1.25 : +e.target.value; dyn = 1; resize(); };
+$('oN').oninput = (e) => g.setTroops(+e.target.value); $('oS').oninput = (e) => (g.input.sens = +e.target.value); $('oV').oninput = (e) => g.audio.setVol(+e.target.value); $('oQ').onchange = (e) => { auto = e.target.value === 'auto'; quality = auto ? 1.25 : +e.target.value; dyn = 1; resize(); };
 g.start = () => { g.audio.init(); g.audio.play('gong'); const first = !g.begun; g.begun = true; g.started = g.input.enabled = true; $('title').hidden = true; $('hud').hidden = false; canvas.focus(); g.input.lock(canvas); if (first) g.voice.say('start'); };
 $('go').onclick = () => g.start();
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && g.started && g.lab.el.hidden) { g.input.enabled = g.started = false; g.input.held = {}; $('title').hidden = false; $('goT').textContent = '繼續'; } });
@@ -115,7 +119,7 @@ g.perf = () => ({ fps: Math.round(1000 / pace.ms), scale: +dyn.toFixed(2) });
 let last = performance.now(), intro = 0, fpsT = 0;
 function loop(now) {
   requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); adapt(now - last); last = now; if ((fpsT += dt) > 0.5) { fpsT = 0; const show = Q.has('fps') || !g.lab.el.hidden, e = $('fps'); e.hidden = !show; if (show) e.textContent = `${Math.round(1000 / pace.ms)} FPS　解析度 ${Math.round(dyn * 100)}%`; } if (g.manual) return;
-  if (!g.started) { intro += dt; g.world.update(dt, f.pos); f.update(dt); g.crowd.update(dt); g.particles.update(dt); g.cam.yaw += dt * 0.08; g.cam.update(dt, g.input, f); g.crowd.write(); draw(); return; }
+  if (!g.started) { intro += dt; g.world.update(dt, f.pos); f.update(dt); g.crowd.update(dt); g.particles.update(dt); g.shots.update(dt); g.cam.yaw += dt * 0.08; g.cam.update(dt, g.input, f); g.crowd.write(); draw(); return; }
   step(dt); draw();
 }
 if (!Q.has('manual')) requestAnimationFrame(loop); else g.manual = true;

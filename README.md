@@ -3,7 +3,7 @@
 無雙系列風格的角色動作模組試演場。純靜態網頁（Three.js，無建置步驟），直接用 GitHub Pages 就能跑。
 
 內建示範武將「破軍星君・玄戈」：傳統 N1–N6／C1–C6，加上衝刺、空中、空中蓄力與無雙亂舞。
-雜兵是兵俑大軍，會圍上來，但不會攻擊。
+小兵會圍上來，但不會攻擊；預設 90 名，可調 0–300。
 
 ## 開啟方式
 
@@ -19,6 +19,7 @@
 | 無雙亂舞 | 按住 F（或 L），放開出收招 |
 | 跳躍／閃避／防禦 | 空白／Shift／Q |
 | 直接出 C1–C6 | 1–6 |
+| 小兵數量 −／＋ | `[`／`]`（標題畫面與動作實驗室也能調，會記住） |
 | 動作實驗室 | Tab（暫停 P、逐格 O） |
 | 角色鑑賞 | V |
 | 重置雜兵／隱藏介面 | R／H |
@@ -46,9 +47,15 @@ characters/            角色模組（每個角色的骨架、站姿、招式、
     moves.js           所有招式（姿勢、判定、特效、鏡頭）
     lines.js           台詞文字與出現時機
     model.js  head.js  外觀、武器、布料、頭部
+  licunxiao/           李存孝：模型與站姿（招式待補）
+  liru/                李儒：投擲＋灌注系統範例；brews.js 是藥劑表
   muren/index.js       最小範本：矮壯比例、雙刀、三節尾巴（?char=muren）
 src/look.js            畫風：明暗烘焙、手繪材質貼圖（布／甲／金／髮）、調色
 src/facepaint.js       手繪臉部貼圖：膚色、眉形、眼影、唇色、法令等都是參數
+src/worldpaint.js      場景手繪貼圖（泥地、石板、城磚、瓦、岩、遠山）
+src/headkit.js         頭部雕塑工具（傳參數就能做新頭型）
+src/bodykit.js         破布、血污、握拳手、可動五指手
+src/shots.js           投擲物、藥劑灌注、殘留區域、連鎖電弧
 src/troops.js          雜兵造型與手繪圖集
 src/                   引擎：rig（骨架與 IK）、stance（預設站姿）、fighter（狀態機）、crowd、voice、modelkit（建模工具）…
 vendor/three           three.js 0.187.0
@@ -112,6 +119,22 @@ C2: {
 **特效 `fx`**：`id` 填 `vendor/vfx/catalog.json` 裡任一款，會自動預載與預熱。其他欄位：`opts` 特效參數、`at` 位置、`follow` 跟隨角色、`skip` 快轉秒數、`life` 提早結束、`scale` 縮放、`turn` 旋轉。
 
 其他：`mash` 連打延長、`loop` + `steer` 可移動的循環招、`freeze` 時停、`impact` 衝擊幀。
+
+## 投擲與灌注（李儒用的系統，任何角色都能用）
+
+角色的 `index.js` 加上 `brews`（藥劑表）後，招式就能使用：
+
+```js
+throws: [{ f: 18, d: 5.2, T: 0.42, side: 0, from: 'L', brew: 'load' }], // 第 18 格丟出；d 落點距離、T 飛行秒數、from 省略＝右手
+infuse: [30, 'fire'],                 // 第 30 格把藥灌進瓶子
+needLoad: true, fail: 'C1X',          // 沒灌注就改播 C1X
+on: [[19, (S, f, m) => { ... }]],     // 任意影格執行自訂函式，S 是 src/shots.js 的 Shots
+```
+
+- `brew`：省略＝普通瓶、`'load'`＝灌注瓶、`'any'`＝隨機。落點會自動修正到前方最近的敵人，`free: 1` 關閉。
+- 同一種藥重複灌注會疊濃度（最多三層），範圍、傷害、持續時間都會增加；灌別種藥會直接換掉。
+- 藥劑的爆炸判定、特效、殘留區域都在 `characters/liru/brews.js`，改數值只動這個檔。
+- 判定可以附加 `status`：`burn` 燃燒、`venom` 中毒（死亡會傳染）、`ice` 冰封，`dur` 為秒數。
 
 ## 素材與授權
 

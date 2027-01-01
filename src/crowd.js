@@ -9,21 +9,22 @@ export const ST = { WALK: 0, FLINCH: 1, AIR: 2, DOWN: 3, RISE: 4, STUN: 5, DEAD:
 // 巨俑沿用士兵造型；UV 改平面展開給石紋用
 export const colossus = () => { const g = soldier(1), m = merge([g.torso, at(g.armL, 0.235, 0.5, 0, -30, 0, 6), at(g.armR, -0.235, 0.5, 0, -88, 0, -4), at(g.legL, 0.095, -0.08, 0), at(g.legR, -0.095, -0.08, 0)]), p = m.attributes.position, u = m.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) * 0.9 + p.getZ(i) * 0.6, p.getY(i) * 0.9); return m; };
 function bakeSoldier(renderer, g) { // 擺成站姿後烘焙明暗
-  const root = new THREE.Group(), add = (k, x, y, rx = 0) => { const m = new THREE.Mesh(g[k]); m.position.set(x, y, 0); m.rotation.x = rx; root.add(m); return m; }, o = { dirs: 30, size: 256, range: 0.14, bias: 0.008, gain: 1.25 };
+  const root = new THREE.Group(), add = (k, x, y, rx = 0) => { const m = new THREE.Mesh(g[k]); m.position.set(x, y, 0); m.rotation.x = rx; root.add(m); return m; }, o = { dirs: 30, size: 256, range: 0.14, bias: 0.008, gain: 1.25, edge: true };
   const t = add('torso', 0, 0), l = [add('legL', 0.095, -0.08, -0.2), add('legR', -0.095, -0.08, 0.2)], a = [add('armL', 0.235, 0.5, -0.2), add('armR', -0.235, 0.5, -0.2)], a2 = [add('armL2', 0.235, 0.5, -0.2), add('armR2', -0.235, 0.5, -0.2)];
   root.updateMatrixWorld(true); bake(renderer, [t, ...l, ...a], o); bake(renderer, a2, o);
 }
 
+const TINT = { no: [1, 1, 1], ice: [0.75, 1.35, 1.9], venom: [0.72, 1.3, 0.5], burn: [1.5, 0.85, 0.55] };
 export class Crowd {
   constructor(game, max = 420) {
-    this.game = game; this.max = max; this.count = 0; this.u = []; const gn = soldier(1), gf = soldier(0), kit = officerKit(); bakeSoldier(game.renderer, gn); bakeSoldier(game.renderer, gf); bake(game.renderer, [new THREE.Mesh(kit)], { dirs: 24, size: 256, range: 0.14 });
-    const mat = new THREE.MeshStandardMaterial({ map: atlas(), roughness: 0.82, metalness: 0.08, side: 2 });
+    this.game = game; this.max = max; this.count = 0; this.u = []; const gn = soldier(1), gf = soldier(0), kit = officerKit(); bakeSoldier(game.renderer, gn); bakeSoldier(game.renderer, gf); bake(game.renderer, [new THREE.Mesh(kit)], { dirs: 24, size: 256, range: 0.14, edge: true });
+    const mat = new THREE.MeshStandardMaterial({ map: atlas(), roughness: 0.82, metalness: 0.08, side: 2, defines: { STANDARD: '', PAINTED: '0.2', EDGE: '0.9' } });
     this.cine = { value: 0 }; this.hero = { value: new THREE.Vector3(0, 0, -6) };
     // 擋在鏡頭與主角之間、或貼臉的雜兵以網點淡出，保持主角永遠看得見
     const FADE = 'float ht=vViewPosition.z/-heroV.z;float cor=1.-smoothstep(.55+cineV*1.1,1.15+cineV*1.3,length(-vViewPosition.xy-heroV.xy*ht));float fd=max(cor*smoothstep(.93,.8,ht),1.-smoothstep(1.4,2.8,vViewPosition.z));float dth=fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));if(fd*mix(.9,1.02,cineV)>dth)discard;';
     mat.onBeforeCompile = (s) => { s.uniforms.heroV = this.hero; s.uniforms.cineV = this.cine;
       // bend：(彎曲角, 關節高度)，讓手肘與膝蓋真的會彎
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 bend;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nfloat ba=bend.x*smoothstep(bend.y+.05,bend.y-.05,position.y),bc=cos(ba),bs=sin(ba);objectNormal.yz=vec2(objectNormal.y*bc-objectNormal.z*bs,objectNormal.y*bs+objectNormal.z*bc);').replace('#include <begin_vertex>', '#include <begin_vertex>\n{vec2 o=transformed.yz-vec2(bend.y,0.);transformed.yz=vec2(o.x*bc-o.y*bs+bend.y,o.x*bs+o.y*bc);}');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 bend;').replace('#include <uv_vertex>', '#include <uv_vertex>\nif(bend.y<-5.&&uv.x<.25&&uv.y>.75){vMapUv+=bend.x>1.5?vec2(.75,-.75):bend.x>.5?vec2(.5,-.75):vec2(0.);}').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nfloat ba=bend.x*smoothstep(bend.y+.05,bend.y-.05,position.y),bc=cos(ba),bs=sin(ba);objectNormal.yz=vec2(objectNormal.y*bc-objectNormal.z*bs,objectNormal.y*bs+objectNormal.z*bc);').replace('#include <begin_vertex>', '#include <begin_vertex>\n{vec2 o=transformed.yz-vec2(bend.y,0.);transformed.yz=vec2(o.x*bc-o.y*bs+bend.y,o.x*bs+o.y*bc);}');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 heroV;uniform float cineV;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FADE).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat rf=pow(1.-saturate(dot(normalize(normal),normalize(vViewPosition))),3.);totalEmissiveRadiance+=vec3(.42,.38,.3)*rf*.22;\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance+=max(vColor.rgb-vec3(1.),0.)*.5;\n#endif'); };
     const mk = (geo, m = mat, n = max, col = true) => { const x = new THREE.InstancedMesh(geo, m, n); x.instanceMatrix.setUsage(THREE.DynamicDrawUsage); x.frustumCulled = false; x.castShadow = false; x.receiveShadow = col; if (m === mat) geo.setAttribute('bend', new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage)); if (col) x.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); game.scene.add(x); return x; };
     // 近景／遠景兩級；陰影用一個簡化替身投射，不畫進主畫面
@@ -44,7 +45,7 @@ export class Crowd {
     const f = this.game.fighter, a = Math.random() * TAU, px = f?.pos.x || 0, pz = f?.pos.z || 0;
     const r = e.officer ? rnd(6, 9) : first ? 3.4 + Math.sqrt(Math.random()) * 22 : rnd(13, 27);
     let x = px + Math.sin(a) * r, z = pz + Math.cos(a) * r; const l = Math.hypot(x, z); if (l > 56) { x *= 50 / l; z *= 50 / l; }
-    Object.assign(e, { x, z, y: 0, vx: 0, vy: 0, vz: 0, hp: e.max, st: first ? ST.WALK : ST.SPAWN, t: 0, tilt: 0, spin: 0, sp: 0, flash: 0, yaw: Math.random() * TAU, ang: Math.random() * TAU, rad: e.officer ? rnd(3, 5) : 2.4 + Math.sqrt(Math.random()) * 13, dead: false, stun: 0 });
+    Object.assign(e, { x, z, y: 0, vx: 0, vy: 0, vz: 0, hp: e.max, st: first ? ST.WALK : ST.SPAWN, t: 0, tilt: 0, spin: 0, sp: 0, flash: 0, yaw: Math.random() * TAU, ang: Math.random() * TAU, rad: e.officer ? rnd(3, 5) : 2.4 + Math.sqrt(Math.random()) * 13, dead: false, stun: 0, sta: null });
     if (!first && Math.random() < 0.3) this.game.particles.dust(e, 3, 1);
   }
   resetAll() { this.u.forEach((e) => this.place(e, true)); }
@@ -63,7 +64,7 @@ export class Crowd {
       if (!ok) continue; ids.add(e.i); hit.push(e);
     }
     for (const e of hit) {
-      const dmg = h.dmg * u.dmg * rnd(0.9, 1.1); if (!(game.opt.immortal)) e.hp -= dmg; e.flash = 1;
+      const dmg = h.dmg * u.dmg * rnd(0.9, 1.1); if (!(game.opt.immortal)) e.hp -= dmg; e.flash = h.quiet ? 0.35 : 1; if (h.status) this.afflict(e, h.status, h.dur);
       let dx, dz; if (h.shape === 'box' && h.kb > 0) { dx = s + (e.x - o.x) * 0.08; dz = c + (e.z - o.z) * 0.08; } else { dx = e.x - o.x; dz = e.z - o.z; }
       const l = Math.hypot(dx, dz) || 1, kb = h.kb * u.kb * rnd(0.8, 1.2) * (e.officer ? 0.75 : 1); dx /= l; dz /= l;
       const dead = e.hp <= 0, up = (h.up || 0) * u.up * rnd(0.88, 1.12) * (e.officer ? 0.92 : 1); let re = h.react;
@@ -72,7 +73,8 @@ export class Crowd {
       if (re === 'launch') { e.st = ST.AIR; e.vy = up; e.spin = rnd(-4, -1.5); }
       else if (re === 'blow') { e.st = ST.AIR; e.vy = up || 4; e.spin = -rnd(5, 11); }
       else if (re === 'juggle') { const air = e.st === ST.AIR; e.st = ST.AIR; e.vy = up || (air ? 4.4 : 5); e.spin = rnd(-5, -2); }
-      else if (re === 'stun') { e.st = ST.STUN; e.stun = 2.6; }
+      else if (re === 'stun') { e.st = ST.STUN; e.stun = h.dur || 2.6; }
+      else if (re === 'none') { if (e.st === ST.STUN || e.st === ST.WALK) e.vx = e.vz = 0; }
       else e.st = ST.FLINCH;
       if (dead && !e.dead) { e.dead = true; if (e.st !== ST.AIR) { e.st = ST.AIR; e.vy = rnd(3, 4.6); e.vx = dx * Math.max(kb, 4); e.vz = dz * Math.max(kb, 4); e.spin = -rnd(4, 8); } game.onKO(e); }
       if (e.y < 0.02 && e.st === ST.AIR) e.y = 0.03;
@@ -81,11 +83,18 @@ export class Crowd {
     this.lastHit = hit; return hit.length;
   }
 
+  // 異常狀態：burn 燃燒、venom 中毒（持續傷害，倒下時傳染）、ice 冰封
+  afflict(e, k, dur = 3) { if (k === 'ice' && e.officer) dur *= 0.4; e.sta = k; e.staT = dur; e.tick = 0.5; }
+  ail(e, dt) {
+    e.staT -= dt; if (e.staT <= 0) { e.sta = null; return; } if (e.sta === 'ice') return; if ((e.tick -= dt) > 0) return; e.tick = 0.5; const S = this.game.shots, v = e.sta === 'venom';
+    if (S.on) S.puff({ x: e.x + rnd(-0.2, 0.2), y: e.y + rnd(0.7, 1.5) * e.s, z: e.z + rnd(-0.2, 0.2), vy: 0.9, s: 0.16, grow: 0.4, m: 0.6, c: v ? '#7fbf3a' : '#ff7a2a', al: 0.55, add: v ? 0 : 0.8 });
+    if (!this.game.opt.immortal) e.hp -= v ? 9 : 7; if (e.hp <= 0 && !e.dead) { e.dead = true; e.st = ST.AIR; e.vy = 2.6; e.vx = e.vz = 0; e.spin = -3; e.y = Math.max(e.y, 0.03); e.face = e.yaw; e.sta = null; this.game.onKO(e); if (v && S.on) S.plague(e.x, e.z); }
+  }
   update(dt) {
     const f = this.game.fighter, px = f.pos.x, pz = f.pos.z, U = this.u, grid = this.grid; grid.clear();
     for (const e of U) { const k = ((e.x + 80) | 0) * 1000 + ((e.z + 80) | 0); const b = grid.get(k); b ? b.push(e) : grid.set(k, [e]); }
     for (const e of U) {
-      e.t += dt; e.flash = Math.max(0, e.flash - dt * 7); const drag = Math.exp(-dt * (e.st === ST.AIR ? 0.5 : 6));
+      e.t += dt; e.flash = Math.max(0, e.flash - dt * 7); if (e.sta) this.ail(e, dt); const drag = Math.exp(-dt * (e.st === ST.AIR ? 0.5 : 6));
       switch (e.st) {
         case ST.WALK: {
           const tx = px + Math.sin(e.ang) * e.rad, tz = pz + Math.cos(e.ang) * e.rad, dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz), want = d > (e.sp > 0.2 ? 0.5 : 2.2) ? (d > 9 ? 4.2 : 1.9) : 0;
@@ -94,7 +103,7 @@ export class Crowd {
           if (Math.random() < dt * 0.12) e.ang += rnd(-0.7, 0.7); break;
         }
         case ST.FLINCH: e.x += e.vx * dt * 2; e.z += e.vz * dt * 2; e.vx *= drag; e.vz *= drag; e.yaw += wrap(e.face - e.yaw) * Math.min(1, dt * 14); e.tilt = -0.42 * Math.sin(Math.min(1, e.t / 0.42) * Math.PI); if (e.t > 0.5) { e.st = ST.WALK; e.sp = 0; } break;
-        case ST.STUN: e.x += e.vx * dt * 2; e.z += e.vz * dt * 2; e.vx *= drag; e.vz *= drag; e.tilt = 0.18 + Math.sin(e.t * 6) * 0.08; e.yaw += Math.sin(e.t * 3) * dt * 0.7; if (e.t > e.stun) e.st = ST.WALK; break;
+        case ST.STUN: e.x += e.vx * dt * 2; e.z += e.vz * dt * 2; e.vx *= drag; e.vz *= drag; if (e.sta === 'ice') e.tilt *= Math.exp(-dt * 9); else { e.tilt = 0.18 + Math.sin(e.t * 6) * 0.08; e.yaw += Math.sin(e.t * 3) * dt * 0.7; } if (e.t > e.stun) e.st = ST.WALK; break;
         case ST.AIR:
           e.vy -= 21 * dt; e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt; e.vx *= drag; e.vz *= drag; e.yaw += wrap(e.face - e.yaw) * Math.min(1, dt * 14); e.tilt += e.spin * dt;
           if (e.y <= 0 && e.vy < 0) { e.y = 0; if (e.vy < -7 && !e.bounced) { e.vy *= -0.32; e.bounced = true; e.spin *= 0.3; this.game.particles.dust(e, 2, 0.9); } else { e.st = ST.DOWN; e.t = 0; e.bounced = false; e.tilt = wrap(e.tilt); e.end = e.tilt > 0.4 ? Math.PI / 2 : -Math.PI / 2; if (Math.random() < 0.4) this.game.particles.dust(e, 1, 0.8); } }
@@ -136,11 +145,11 @@ export class Crowd {
       else if (e.st === ST.STUN) { la = 0.25; ra = 0.1; ll = -0.2; lr = 0.1; le = -0.2; re = -0.3; lk = 0.35; rk = 0.3; }
       else { const br = S(e.ph * 0.5 + e.i) * 0.03, i0 = 1 - w; la = (sh2 ? -0.35 : -0.5) * i0 - 0.12 * w + sw * 0.42 * w + br; ra = -0.16 + br - sw * 0.2 * w; le = (sh2 ? -1.05 : -0.95) * i0 - 0.75 * w; re = sh2 ? -0.95 : -0.62 - 0.1 * w; ll = -sw * 0.62 * w - 0.34 * i0 - 0.1 * w; lr = sw * 0.62 * w + 0.16 * i0 - 0.1 * w; lk = 0.42 * i0 + Math.max(0.08, C(e.ph) * -0.95) * w; rk = 0.26 * i0 + Math.max(0.08, C(e.ph) * 0.95) * w; }
       const D = Math.hypot(e.x - cp.x, e.z - cp.z), L = D < this.far || e.officer ? 0 : 1, M = this.lod[L], j = cnt[L]++;
-      put(M.torso, j, R, s, wx, wy, wz, 0, 0.06 + bob, 0, 0);
+      put(M.torso, j, R, s, wx, wy, wz, 0, 0.06 + bob, 0, 0); bend(M.torso, j, (e.i * 5 + (e.i >> 2)) % 3, -9);
       const ja = sh2 ? c2[L]++ : j - c2[L], AL = sh2 ? M.armL2 : M.armL, AR = sh2 ? M.armR2 : M.armR; put(AL, ja, R, s, wx, wy, wz, 0.235, 0.56 + bob, 0, la, al); put(AR, ja, R, s, wx, wy, wz, -0.235, 0.56 + bob, 0, ra, -al * 0.6);
       bend(AL, ja, le, ELBOW); bend(AR, ja, re, ELBOW); bend(M.legL, j, lk, KNEE); bend(M.legR, j, rk, KNEE);
       put(M.legL, j, R, s, wx, wy, wz, 0.095, -0.02, 0, ll); put(M.legR, j, R, s, wx, wy, wz, -0.095, -0.02, 0, lr);
-      const fl = e.flash * 2.2, h = e.hue, tn = ((e.i * 7) % 5) * 0.03 - 0.06, r = h * (e.officer ? 1.12 : 1 + tn) + fl, gg = h * (e.officer ? 0.92 : 1) + fl * 0.85, bb = h * (e.officer ? 0.82 : 1 - tn) + fl * 0.6;
+      const fl = e.flash * 2.2, h = e.hue, Q = TINT[e.sta] || TINT.no, tn = ((e.i * 7) % 5) * 0.03 - 0.06, r = h * (e.officer ? 1.12 : 1 + tn) * Q[0] + fl, gg = h * (e.officer ? 0.92 : 1) * Q[1] + fl * 0.85, bb = h * (e.officer ? 0.82 : 1 - tn) * Q[2] + fl * 0.6;
       if (e.officer && nc < 8) { put(this.crest, nc, R, s, wx, wy, wz, 0, 0.06 + bob, 0, 0); col(this.crest, nc++, 1 + fl, 1 + fl, 1 + fl); }
       col(M.torso, j, r, gg, bb); col(AL, ja, r, gg, bb); col(AR, ja, r, gg, bb); col(M.legL, j, r, gg, bb); col(M.legR, j, r, gg, bb);
     }

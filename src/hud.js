@@ -4,7 +4,7 @@ export class HUD {
     this.g = game; const c = game.char; this.el = $('hud'); $('cTitle').textContent = c.title; $('cName').textContent = c.name; $('cType').textContent = c.type; $('tName').textContent = `${c.title}・${c.name}`; $('tDesc').textContent = c.desc;
     const S = c.strings, rows = [...S.charge, S.dash, S.air, S.airCharge, S.musou?.[1]].filter(Boolean);
     $('moves').tBodies[0].innerHTML = rows.map((id) => { const m = c.moves[id]; return `<tr><td>${m.input}</td><td>${m.name}</td><td>${m.note || ''}</td></tr>`; }).join('');
-    this.map = $('map').getContext('2d'); this.ko = 0; this.hits = 0; this.hitT = 0; this.mvT = 0; this.mt = 0; this.chain = [];
+    this.brew(null); this.map = $('map').getContext('2d'); this.ko = 0; this.hits = 0; this.hitT = 0; this.mvT = 0; this.mt = 0; this.chain = [];
   }
   pop(e) { const b = e.querySelector('b'); b.getAnimations().forEach((a) => a.cancel()); b.animate([{ transform: 'scale(1.35)', color: '#ffd777' }, { transform: 'none' }], { duration: 140 }); }
   addHits(n) { this.hits += n; this.hitT = 2.2; $('hitN').textContent = this.hits; $('hits').classList.add('on'); this.pop($('hits')); }
@@ -18,6 +18,7 @@ export class HUD {
     if (this.lastM === m && m.loop) return; this.lastM = m; const S = this.g.char.strings; if (m.id === S.normal[0] || !S.normal.includes(m.id) && !S.charge.includes(m.id)) this.chain = []; if (S.charge.includes(m.id) && !S.normal.includes(this.prev)) this.chain = [];
     this.prev = m.id; this.chain.push(m.id); $('chain').innerHTML = this.chain.map((x) => `<i class="${x[0] === 'N' ? '' : 'c'}">${x}</i>`).join(''); $('mvN').textContent = m.name; $('mvI').textContent = m.input; $('mv').classList.add('on'); this.mvT = 1.6;
   }
+  brew(L) { const e = $('brew'), B = this.g.char.brews; if (!B) return; e.hidden = false; e.classList.toggle('on', !!L); e.style.setProperty('--c', L ? B[L.k].color : '#6a6058'); e.innerHTML = `<i></i><span>${L ? '灌注　' + B[L.k].name : '空瓶'}</span>` + [1, 2, 3].map((n) => `<b class="${L && L.lv >= n ? 'on' : ''}"></b>`).join(''); }
   boss(e) { this.b = e; this.bT = 4; $('bossN').textContent = e.name; $('boss').classList.add('on'); }
   update(dt) {
     const f = this.g.fighter, st = this.g.char.stats;

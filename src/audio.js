@@ -34,6 +34,13 @@ export class Audio {
     if (!this.c || this.c.state !== 'running') return; const t = this.c.currentTime; if (t - (this.last[n] || 0) < 0.035) return; this.last[n] = t; const r = 0.92 + Math.random() * 0.16;
     if (n === 'swing') this.noise(t, 0.2, 700 * r, 2600 * r, 1.4, 0.5);
     else if (n === 'heavy') { this.noise(t, 0.32, 380 * r, 1900 * r, 1.1, 0.85); this.tone(t, 0.25, 190, 70, 0.22); }
+    else if (n === 'toss') this.noise(t, 0.16, 600 * r, 1700 * r, 1.6, 0.3);
+    else if (n === 'glass') { this.noise(t, 0.05, 5200 * r, 7800, 0.8, 0.5, 'highpass'); [0.02, 0.05, 0.085, 0.13].forEach((d, i) => this.noise(t + d, 0.05, (4200 + i * 900) * r, 6400, 9, 0.35)); this.tone(t, 0.16, 150, 60, 0.4); }
+    else if (n === 'fire') { this.tone(t, 0.45, 110, 34, 0.8); this.noise(t, 0.7, 1400, 180, 0.5, 0.75, 'lowpass'); }
+    else if (n === 'gas') this.noise(t, 0.9, 3200, 900, 0.7, 0.34);
+    else if (n === 'ice') { [0, 0.03, 0.07, 0.12, 0.18].forEach((d, i) => this.noise(t + d, 0.06, (3000 + i * 1100) * r, 5200, 12, 0.5)); this.noise(t, 0.3, 2400, 500, 0.8, 0.4); }
+    else if (n === 'dark') { this.tone(t, 1.0, 44, 130, 0.9); this.noise(t, 1.0, 160, 1100, 1.2, 0.5); }
+    else if (n === 'fizz') { this.noise(t, 0.5, 2600, 700, 1.5, 0.28); this.tone(t, 0.25, 210, 90, 0.2, 'triangle'); }
     else if (n === 'boom') { this.tone(t, 0.7, 120, 28, 1.1); this.noise(t, 0.6, 900, 70, 0.5, 0.9, 'lowpass'); }
     else if (n === 'thunder') { this.noise(t, 0.35, 5200, 240, 0.4, 1.0, 'lowpass'); this.tone(t, 0.4, 90, 32, 0.8); }
     else if (n === 'charge') { this.tone(t, 0.3, 260, 780, 0.1, 'triangle'); this.noise(t, 0.3, 900, 4200, 3, 0.16); }

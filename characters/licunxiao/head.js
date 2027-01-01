@@ -60,7 +60,7 @@ function fit(g) { const p = g.attributes.position, n = g.attributes.normal; for 
 export function buildHead(parts, M) {
   const P = { add: (b, m, ...g) => parts.add(b, m, ...g.map(fit)) };
   const Z = new THREE.Vector3(0, 0, 1), us = [-1, -0.7, -0.35, 0, 0.35, 0.7, 1];
-  M.face.map = canvasTex(1024, 1024, (g, w, h) => paintFace(g, w, h, FACE)); M.eye = eyeMat({ iris: ['#120a07', '#3a2416', '#7c5230'], r: 46 }); M.eyeR = eyeMat({ iris: ['#3a0204', '#c8140c', '#ff7a3a'], r: 46, white: '#4a0c0c', glow: 1 }); M.eyeR.emissive.set('#ff5a3a'); M.eyeR.emissiveMap = M.eyeR.map; M.eyeR.emissiveIntensity = 0.75;
+  M.face.map = canvasTex(1536, 1536, (g, w, h) => paintFace(g, w, h, FACE)); M.eye = eyeMat({ iris: ['#120a07', '#3a2416', '#7c5230'], r: 46 }); M.eyeR = eyeMat({ iris: ['#3a0204', '#c8140c', '#ff7a3a'], r: 46, white: '#4a0c0c', glow: 1 }); M.eyeR.emissive.set('#ff5a3a'); M.eyeR.emissiveMap = M.eyeR.map; M.eyeR.emissiveIntensity = 0.75;
   P.add('head', M.face, skull()); P.add('head', M.eye, eye(-1)); P.add('head', M.eyeR, eye(1)); // 左眼（+X）染血
   for (const s of [-1, 1]) {
     // 睫毛線（外眼角上挑）、下眼線、雙眼皮、眉

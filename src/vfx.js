@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createVFX } from '../vendor/vfx/index.js';
 // 函式庫部分「爆炸類」特效以中心為原點，需要抬高才會貼地（單位：size=1 時）
 const LIFT = { shockwave: 1.02, 'thunder-strike': 1.02, 'energy-burst': 1.02, 'wind-vortex': 1.02 };
-const TOP = 7;
+const TOP = 10;
 export class VFX {
   constructor(game) { this.game = game; this.pool = new Map(); this.live = []; this.light = new THREE.PointLight('#8fc8ff', 0, 16, 1.6); this.light.position.y = 2; game.scene.add(this.light); }
   key(e) { return e.id + JSON.stringify(e.opts || {}); }
@@ -19,6 +19,7 @@ export class VFX {
   async preload(char, onStep) {
     const list = [], seen = new Set(), add = (e, n) => { const k = this.key(e); if (!seen.has(k)) { seen.add(k); for (let i = 0; i < n; i++) list.push(e); } };
     add(HIT, 5); for (const id in char.moves) for (const e of char.moves[id].fx) { const same = char.moves[id].fx.filter((x) => this.key(x) === this.key(e)).length; add(e, Math.max(same, e.id === 'shockwave' ? 1 : same)); }
+    for (const e of Object.values(char.fxPool || {})) add(e, e.n || 2); // 藥劑等招式表以外用到的特效
     let i = 0; for (const e of list) { try { await this.make(e); } catch (err) { console.warn('特效載入失敗', e.id, err); } onStep?.(++i / list.length, e.id); if (i % 3 === 0) await new Promise((r) => setTimeout(r)); }
   }
   // 每款特效實際畫一次，把 shader 編譯留在載入畫面
